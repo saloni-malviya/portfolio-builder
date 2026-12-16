@@ -1,8 +1,19 @@
+const crypto = require('crypto');
 const Portfolio = require('../models/Portfolio');
 const Category = require('../models/Category');
 const Project = require('../models/Project');
 const templateService = require('./templateService');
 const AppError = require('../utils/AppError');
+
+const generateShareId = (categoryName = 'portfolio') => {
+  const prefix = String(categoryName)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24) || 'portfolio';
+  const suffix = crypto.randomBytes(4).toString('hex');
+  return `${prefix}-${suffix}`;
+};
 
 const makeProjectSnapshot = (project) => ({
   projectId: project._id,
@@ -89,7 +100,8 @@ const createPortfolio = async (data) => {
 
   return Portfolio.create({
     portfolioTitle: data.portfolioTitle,
-    clientName: data.clientName || '',
+    shareId: generateShareId(category.name),
+    isPublished: true,
     category: category._id,
     categoryNameSnapshot: category.name,
     totalProjectsInCategory,
@@ -120,6 +132,28 @@ const getPortfolioById = async (id) => {
   return portfolio;
 };
 
+const getPublicPortfolio = async (shareId) => {
+  const query = {
+    isDeleted: { $ne: true },
+    isPublished: { $ne: false },
+    $or: [{ shareId }],
+  };
+
+  if (/^[0-9a-fA-F]{24}$/.test(shareId)) {
+    query.$or.push({ _id: shareId });
+  }
+
+  const portfolio = await Portfolio.findOne(query)
+    .populate('category', 'name accentColor')
+    .lean();
+
+  if (!portfolio) {
+    throw new AppError('Shared portfolio link not found or unpublished', 404);
+  }
+
+  return portfolio;
+};
+
 const updatePortfolio = async (id, data) => {
   const portfolio = await Portfolio.findOne({ _id: id, isDeleted: { $ne: true } });
   if (!portfolio) {
@@ -133,10 +167,10 @@ const updatePortfolio = async (id, data) => {
   }
 
   if (data.portfolioTitle !== undefined) portfolio.portfolioTitle = data.portfolioTitle;
-  if (data.clientName !== undefined) portfolio.clientName = data.clientName;
   if (data.displayCountText !== undefined) portfolio.displayCountText = data.displayCountText;
   if (data.featuredLimit !== undefined) portfolio.featuredLimit = data.featuredLimit;
   if (data.templateData !== undefined) portfolio.templateData = data.templateData;
+  if (!portfolio.shareId) portfolio.shareId = generateShareId(category.name);
 
   portfolio.category = category._id;
   portfolio.categoryNameSnapshot = category.name;
@@ -172,6 +206,7 @@ module.exports = {
   createPortfolio,
   getAllPortfolios,
   getPortfolioById,
+  getPublicPortfolio,
   updatePortfolio,
   deletePortfolio,
 };

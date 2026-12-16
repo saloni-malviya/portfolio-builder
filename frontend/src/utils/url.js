@@ -14,3 +14,8 @@ export const formatDate = (isoString) => {
     year: 'numeric',
   });
 };
+
+export const getPublicShareUrl = (shareId) => {
+  if (!shareId) return '';
+  return `${window.location.origin}/share/${shareId}`;
+};

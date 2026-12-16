@@ -37,7 +37,7 @@ function EditableRegion({ editMode, label, onEdit, className = '', children }) {
       title={`Click to edit ${label}`}
       className={`group relative rounded-lg transition-all cursor-pointer hover:ring-2 hover:ring-indigo-500/60 hover:bg-indigo-50/20 ${className}`}
     >
-      <span className="no-print opacity-0 group-hover:opacity-100 transition-opacity absolute -top-2.5 right-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-semibold shadow-sm pointer-events-none">
+      <span className="no-print opacity-0 group-hover:opacity-100 transition-opacity absolute -top-2.5 right-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-semibold shadow-sm pointer-events-none">
         <Pencil className="w-2.5 h-2.5" />
         Edit {label}
       </span>
@@ -52,7 +52,6 @@ function EditableRegion({ editMode, label, onEdit, className = '', children }) {
  * and Live Preview, Default Template, and PDF Export all update automatically.
  */
 export default function PortfolioTemplate({
-  clientName = '',
   categoryName = 'Category',
   displayCountText = '0',
   totalProjectsInCategory = 0,
@@ -147,21 +146,9 @@ export default function PortfolioTemplate({
             </p>
           </EditableRegion>
 
-          <EditableRegion
-            editMode={editMode}
-            label="Client Details"
-            onEdit={() => onSelectSection?.('page1', 'clientName')}
-            className="mt-5 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200"
-          >
-            <div className="text-xs text-slate-600">
-              {clientName ? (
-                <>
-                  Prepared exclusively for{' '}
-                  <span className="font-bold text-slate-900">{clientName}</span>
-                </>
-              ) : (
-                'Tailored Company Capability Showcase'
-              )}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div className="text-xs text-slate-600 font-medium">
+              Company Capability &amp; Case Study Showcase
             </div>
             <span
               className="px-2.5 py-0.5 rounded-md text-xs font-semibold text-white"
@@ -169,7 +156,7 @@ export default function PortfolioTemplate({
             >
               Domain: {categoryName}
             </span>
-          </EditableRegion>
+          </div>
 
           <EditableRegion
             editMode={editMode}

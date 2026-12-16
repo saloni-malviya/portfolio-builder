@@ -9,6 +9,7 @@ const {
 const router = express.Router();
 
 router.get('/prepare/:categoryId', portfolioController.preparePortfolioDraft);
+router.get('/public/:shareId', portfolioController.getPublicPortfolio);
 router.get('/:id/pdf', mongoIdParamRule, validate, portfolioController.downloadPortfolioPdf);
 
 router.get('/', portfolioController.getAllPortfolios);

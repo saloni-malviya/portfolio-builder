@@ -41,15 +41,15 @@ export default function PrintPortfolioPage() {
   }
 
   return (
-    <div className={isPdfRender ? 'bg-white' : 'bg-slate-200 min-h-screen py-8'}>
+    <div className={isPdfRender ? 'bg-white' : 'bg-[#F4F8FF] min-h-screen py-8'}>
       {!isPdfRender && (
-        <div className="no-print max-w-[210mm] mx-auto mb-4 flex items-center justify-between bg-white px-4 py-3 rounded-xl shadow-xs">
+        <div className="no-print max-w-[210mm] mx-auto mb-4 flex items-center justify-between bg-white px-4 py-3 rounded-xl border border-blue-100 shadow-2xs">
           <div className="text-sm font-bold text-slate-800">{portfolio.portfolioTitle}</div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 text-xs font-semibold text-blue-700 hover:bg-blue-50 cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               Print
@@ -67,7 +67,6 @@ export default function PrintPortfolioPage() {
 
       <PortfolioTemplate
         portfolioTitle={portfolio.portfolioTitle}
-        clientName={portfolio.clientName}
         categoryName={portfolio.categoryNameSnapshot}
         totalProjectsInCategory={portfolio.totalProjectsInCategory}
         displayCountText={portfolio.displayCountText}

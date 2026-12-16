@@ -26,6 +26,11 @@ exports.getPortfolioById = catchAsync(async (req, res) => {
   return sendSuccess(res, portfolio, 'Portfolio fetched successfully');
 });
 
+exports.getPublicPortfolio = catchAsync(async (req, res) => {
+  const portfolio = await portfolioService.getPublicPortfolio(req.params.shareId);
+  return sendSuccess(res, portfolio, 'Public portfolio fetched successfully');
+});
+
 exports.updatePortfolio = catchAsync(async (req, res) => {
   const portfolio = await portfolioService.updatePortfolio(req.params.id, req.body);
   return sendSuccess(res, portfolio, 'Portfolio updated successfully');

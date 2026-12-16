@@ -36,6 +36,7 @@ export const portfolioApi = {
     apiClient.get(`/portfolios/prepare/${categoryId}`, { params: { limit } }),
   getAll: () => apiClient.get('/portfolios'),
   getById: (id) => apiClient.get(`/portfolios/${id}`),
+  getPublic: (shareId) => apiClient.get(`/portfolios/public/${shareId}`),
   create: (data) => apiClient.post('/portfolios', data),
   update: (id, data) => apiClient.put(`/portfolios/${id}`, data),
   remove: (id) => apiClient.delete(`/portfolios/${id}`),

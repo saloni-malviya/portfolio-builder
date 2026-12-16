@@ -178,7 +178,6 @@ const buildFallbackHtml = (portfolio) => {
         <h1 class="hero-title">${escapeHtml(t.coverTitle)}</h1>
         <p class="hero-sub">${escapeHtml(t.coverSubtitle)}</p>
         ${t.coverImageUrl ? `<img class="cover-img" src="${escapeHtml(resolveAssetUrl(t.coverImageUrl))}" alt="Cover" />` : ''}
-        ${portfolio.clientName ? `<p style="font-size:12px;font-weight:600;margin-bottom:12px;">Prepared for: <span style="color:${accent}">${escapeHtml(portfolio.clientName)}</span></p>` : ''}
         <div class="stats">
           ${(t.stats || []).map((s) => `<div class="stat-box"><div class="stat-val">${escapeHtml(s.value)}</div><div class="stat-lbl">${escapeHtml(s.label)}</div></div>`).join('')}
         </div>
