@@ -1,0 +1,16 @@
+# Dependencies (dono frontend aur backend ke node_modules ignore honge)
+node_modules/
+
+# Environment variables (secret keys aur DB links safe rahenge)
+.env
+.env.local
+.env*.local
+
+# Build / Production folders
+build/
+dist/
+.next/
+
+# Logs aur OS files
+npm-debug.log*
+.DS_Store

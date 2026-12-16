@@ -1,0 +1,177 @@
+const Portfolio = require('../models/Portfolio');
+const Category = require('../models/Category');
+const Project = require('../models/Project');
+const templateService = require('./templateService');
+const AppError = require('../utils/AppError');
+
+const makeProjectSnapshot = (project) => ({
+  projectId: project._id,
+  title: project.title,
+  description: project.description,
+  techStack: project.techStack || [],
+  images: (project.images || []).map((img) => img.url || img),
+  youtubeLink: project.youtubeLink || '',
+  liveLink: project.liveLink || '',
+  githubLink: project.githubLink || '',
+  isFeatured: Boolean(project.isFeatured),
+});
+
+const preparePortfolioDraft = async (categoryId, limit = 5) => {
+  const category = await Category.findOne({ _id: categoryId, isDeleted: { $ne: true } }).lean();
+  if (!category) {
+    throw new AppError('Selected category not found', 404);
+  }
+
+  const allCategoryProjects = await Project.find({
+    category: categoryId,
+    isDeleted: { $ne: true },
+  })
+    .sort({ isFeatured: -1, createdAt: -1 })
+    .lean();
+
+  const totalProjectsInCategory = allCategoryProjects.length;
+  const safeLimit = Math.min(Math.max(Number(limit) || 5, 1), 20);
+  const recommendedProjects = allCategoryProjects.slice(0, safeLimit);
+
+  const defaultTemplate = await templateService.getDefaultTemplate();
+  const templateObj = defaultTemplate.toObject();
+  delete templateObj._id;
+  delete templateObj.key;
+  delete templateObj.createdAt;
+  delete templateObj.updatedAt;
+
+  return {
+    category,
+    totalProjectsInCategory,
+    displayCountText: totalProjectsInCategory > 0 ? `${totalProjectsInCategory}+` : '0',
+    featuredLimit: safeLimit,
+    recommendedProjects,
+    allCategoryProjects,
+    templateData: {
+      ...templateObj,
+      accentColor: category.accentColor || templateObj.accentColor,
+      coverTitle: `${category.name} Engineering & Project Portfolio`,
+      page3Heading: `Top ${category.name} Case Studies`,
+      countLabel: `${category.name} Projects Delivered`,
+    },
+  };
+};
+
+const getOrderedSnapshots = async (categoryId, selectedProjectIds) => {
+  const projects = await Project.find({
+    _id: { $in: selectedProjectIds },
+    category: categoryId,
+    isDeleted: { $ne: true },
+  }).lean();
+
+  if (projects.length === 0) {
+    throw new AppError('Selected projects do not belong to this category', 400);
+  }
+
+  const map = new Map(projects.map((p) => [String(p._id), p]));
+  return selectedProjectIds
+    .map((id) => map.get(String(id)))
+    .filter(Boolean)
+    .map(makeProjectSnapshot);
+};
+
+const createPortfolio = async (data) => {
+  const category = await Category.findOne({ _id: data.categoryId, isDeleted: { $ne: true } }).lean();
+  if (!category) {
+    throw new AppError('Selected category not found', 404);
+  }
+
+  const totalProjectsInCategory = await Project.countDocuments({
+    category: data.categoryId,
+    isDeleted: { $ne: true },
+  });
+  const selectedProjects = await getOrderedSnapshots(data.categoryId, data.selectedProjectIds);
+
+  return Portfolio.create({
+    portfolioTitle: data.portfolioTitle,
+    clientName: data.clientName || '',
+    category: category._id,
+    categoryNameSnapshot: category.name,
+    totalProjectsInCategory,
+    displayCountText: data.displayCountText,
+    featuredLimit: data.featuredLimit || selectedProjects.length,
+    selectedProjects,
+    templateData: data.templateData,
+    isDeleted: false,
+  });
+};
+
+const getAllPortfolios = async () => {
+  return Portfolio.find({ isDeleted: { $ne: true } })
+    .populate('category', 'name accentColor')
+    .sort({ createdAt: -1 })
+    .lean();
+};
+
+const getPortfolioById = async (id) => {
+  const portfolio = await Portfolio.findOne({ _id: id, isDeleted: { $ne: true } })
+    .populate('category', 'name accentColor')
+    .lean();
+
+  if (!portfolio) {
+    throw new AppError('Portfolio not found', 404);
+  }
+
+  return portfolio;
+};
+
+const updatePortfolio = async (id, data) => {
+  const portfolio = await Portfolio.findOne({ _id: id, isDeleted: { $ne: true } });
+  if (!portfolio) {
+    throw new AppError('Portfolio not found', 404);
+  }
+
+  const categoryId = data.categoryId || String(portfolio.category);
+  const category = await Category.findOne({ _id: categoryId, isDeleted: { $ne: true } }).lean();
+  if (!category) {
+    throw new AppError('Selected category not found', 404);
+  }
+
+  if (data.portfolioTitle !== undefined) portfolio.portfolioTitle = data.portfolioTitle;
+  if (data.clientName !== undefined) portfolio.clientName = data.clientName;
+  if (data.displayCountText !== undefined) portfolio.displayCountText = data.displayCountText;
+  if (data.featuredLimit !== undefined) portfolio.featuredLimit = data.featuredLimit;
+  if (data.templateData !== undefined) portfolio.templateData = data.templateData;
+
+  portfolio.category = category._id;
+  portfolio.categoryNameSnapshot = category.name;
+  portfolio.totalProjectsInCategory = await Project.countDocuments({
+    category: category._id,
+    isDeleted: { $ne: true },
+  });
+
+  if (data.selectedProjectIds) {
+    portfolio.selectedProjects = await getOrderedSnapshots(categoryId, data.selectedProjectIds);
+  }
+
+  await portfolio.save();
+  return getPortfolioById(portfolio._id);
+};
+
+// Soft delete: marks isDeleted = true and preserves portfolio history in DB
+const deletePortfolio = async (id) => {
+  const portfolio = await Portfolio.findOne({ _id: id, isDeleted: { $ne: true } });
+  if (!portfolio) {
+    throw new AppError('Portfolio not found', 404);
+  }
+
+  portfolio.isDeleted = true;
+  portfolio.deletedAt = new Date();
+  await portfolio.save();
+
+  return { deletedId: id, softDeleted: true };
+};
+
+module.exports = {
+  preparePortfolioDraft,
+  createPortfolio,
+  getAllPortfolios,
+  getPortfolioById,
+  updatePortfolio,
+  deletePortfolio,
+};
