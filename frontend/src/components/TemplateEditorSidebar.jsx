@@ -76,7 +76,7 @@ export default function TemplateEditorSidebar({
   ];
 
   return (
-    <aside className="bg-white border border-blue-100 rounded-2xl shadow-sm shadow-blue-900/5 overflow-hidden flex flex-col lg:h-full max-h-[calc(100vh-140px)] lg:max-h-none">
+    <aside className="bg-white border border-blue-100 rounded-2xl shadow-sm shadow-blue-900/5 overflow-hidden flex flex-col lg:h-full max-h-[460px] lg:max-h-none">
       {/* Light Sky-Blue Header */}
       <div className="px-4 py-3 border-b border-blue-100 bg-gradient-to-r from-[#EBF4FF] to-[#EEF0FF] shrink-0">
         <h3 className="text-sm font-bold text-slate-900">Template Edit Panel</h3>
@@ -123,7 +123,7 @@ export default function TemplateEditorSidebar({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Company Name
@@ -212,7 +212,7 @@ export default function TemplateEditorSidebar({
                 <Palette className="w-3.5 h-3.5 text-blue-600" />
                 Template Accent Color
               </label>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {PRESET_COLORS.map((color) => (
                   <button
                     key={color}
@@ -334,7 +334,7 @@ export default function TemplateEditorSidebar({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-100">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
                 <input
@@ -444,7 +444,7 @@ export default function TemplateEditorSidebar({
             </div>
 
             <div className="pt-2 border-t border-slate-100">
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <label className="text-xs font-bold text-slate-800">
                   Selected Projects ({selectedProjectIds.length} / {allCategoryProjects.length})
                 </label>

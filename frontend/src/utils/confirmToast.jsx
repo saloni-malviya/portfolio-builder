@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 export function showDeleteConfirmToast(message, onConfirm) {
   toast(
     (t) => (
-      <div className="flex items-center gap-3 text-sm">
+      <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 text-sm">
         <span className="font-medium text-slate-800">{message}</span>
         <div className="flex items-center gap-1.5 shrink-0">
           <button
