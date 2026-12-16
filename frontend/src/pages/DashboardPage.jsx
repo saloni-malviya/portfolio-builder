@@ -66,9 +66,9 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto p-6 space-y-6">
+      <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
         <div className="h-44 rounded-3xl bg-blue-100/70 animate-pulse" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
           <div className="h-28 rounded-2xl bg-blue-100/60 animate-pulse" />
           <div className="h-28 rounded-2xl bg-blue-100/60 animate-pulse" />
           <div className="h-28 rounded-2xl bg-blue-100/60 animate-pulse" />
@@ -78,9 +78,9 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
       {/* Light Sky-Blue to Soft Lavender Hero Banner (matching reference palette) */}
-      <div className="rounded-3xl bg-gradient-to-br from-[#B8D7FF] via-[#CEE2FF] to-[#E2E4FF] border border-blue-200/70 p-7 sm:p-9 shadow-sm shadow-blue-900/5 grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-7 items-center">
+      <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#B8D7FF] via-[#CEE2FF] to-[#E2E4FF] border border-blue-200/70 p-5 sm:p-7 lg:p-9 shadow-sm shadow-blue-900/5 grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-6 lg:gap-7 items-center">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/75 border border-white text-blue-700 text-xs font-bold mb-4 shadow-2xs">
             <Sparkles className="w-3.5 h-3.5" />
@@ -95,17 +95,17 @@ export default function DashboardPage() {
             Top 5 featured builds, preview your deck, and export a PDF or public link.
           </p>
 
-          <div className="flex flex-wrap gap-3 mt-6">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-3 mt-5 sm:mt-6">
             <Link
               to="/generator"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm shadow-blue-600/20 transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm shadow-blue-600/20 transition-colors"
             >
               <Wand2 className="w-4 h-4" />
               Generate Portfolio
             </Link>
             <Link
               to="/projects"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/85 hover:bg-white text-blue-700 border border-blue-200 text-sm font-semibold transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/85 hover:bg-white text-blue-700 border border-blue-200 text-sm font-semibold transition-colors"
             >
               <FolderPlus className="w-4 h-4" />
               Categories &amp; Projects
@@ -137,7 +137,7 @@ export default function DashboardPage() {
       </div>
 
       {/* 3 Clean Summary KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
         <div className="bg-white rounded-2xl border border-blue-100 p-5 shadow-2xs flex items-start justify-between">
           <div>
             <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Categories</div>
@@ -189,7 +189,7 @@ export default function DashboardPage() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
           {topCategories.map((cat) => (
             <div
               key={cat._id}
@@ -240,8 +240,8 @@ export default function DashboardPage() {
       </div>
 
       {/* Recently Generated Portfolios (Capped at Latest 5) */}
-      <div className="bg-white rounded-2xl border border-blue-100 p-6 shadow-2xs">
-        <div className="flex items-center justify-between mb-4">
+      <div className="bg-white rounded-2xl border border-blue-100 p-4 sm:p-6 shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
             <h2 className="text-base font-bold text-slate-900">Recently Generated Portfolios</h2>
             <p className="text-xs text-slate-500">
@@ -264,12 +264,12 @@ export default function DashboardPage() {
                 key={item._id}
                 className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-sky-50 text-blue-600 border border-sky-100 flex items-center justify-center shrink-0">
                     <FileText className="w-4 h-4" />
                   </div>
-                  <div>
-                    <div className="text-sm font-bold text-slate-900">{item.portfolioTitle}</div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-slate-900 truncate">{item.portfolioTitle}</div>
                     <div className="text-xs text-slate-500">
                       <span className="text-blue-600 font-semibold">{item.categoryNameSnapshot}</span> · Count:{' '}
                       <strong>{item.displayCountText}</strong> · {item.selectedProjects?.length || 0} Featured ·{' '}

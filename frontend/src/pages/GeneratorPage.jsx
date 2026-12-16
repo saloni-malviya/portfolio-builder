@@ -17,6 +17,7 @@ import {
 import toast from 'react-hot-toast';
 import { categoryApi, portfolioApi, projectApi } from '../api/services';
 import PortfolioTemplate from '../components/PortfolioTemplate';
+import ResponsiveA4Preview from '../components/ResponsiveA4Preview';
 import TemplateEditorSidebar from '../components/TemplateEditorSidebar';
 import { getPublicShareUrl } from '../utils/url';
 
@@ -55,7 +56,7 @@ export default function GeneratorPage() {
   };
 
   const handleFieldFocus = (tab) => {
-    if (scrollTarget?.tab !== tab) {
+    if (window.innerWidth >= 1024 && scrollTarget?.tab !== tab) {
       triggerScrollToPage(tab);
     }
   };
@@ -280,16 +281,16 @@ export default function GeneratorPage() {
   }
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-4 lg:h-[calc(100vh-64px)] lg:overflow-hidden flex flex-col">
+    <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 lg:h-[calc(100vh-64px)] lg:overflow-hidden flex flex-col">
       {/* Light Clean Toolbar */}
-      <div className="no-print shrink-0 bg-white rounded-2xl border border-blue-100 px-4 py-3 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-600">Category:</span>
+      <div className="no-print shrink-0 bg-white rounded-2xl border border-blue-100 px-3 sm:px-4 py-3 mb-4 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full md:w-auto">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <span className="text-xs font-semibold text-slate-600 shrink-0">Category:</span>
             <select
               value={selectedCategoryId}
               onChange={(e) => handleCategoryChange(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-blue-200 text-xs sm:text-sm font-semibold bg-[#F7FAFF] text-slate-800 min-w-[210px] focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className="flex-1 sm:flex-initial px-3 py-2 rounded-xl border border-blue-200 text-xs sm:text-sm font-semibold bg-[#F7FAFF] text-slate-800 sm:min-w-[210px] focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             >
               {categories.map((cat) => (
                 <option key={cat._id} value={cat._id}>
@@ -303,11 +304,11 @@ export default function GeneratorPage() {
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full md:w-auto">
           <button
             type="button"
             onClick={() => setEditMode((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+            className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
               editMode
                 ? 'bg-sky-50 text-blue-700 border-blue-200'
                 : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
@@ -330,7 +331,7 @@ export default function GeneratorPage() {
           <button
             type="button"
             onClick={handleOpenGeneratePreview}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm shadow-blue-500/20 cursor-pointer transition-colors"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm shadow-blue-500/20 cursor-pointer transition-colors"
           >
             <Eye className="w-4 h-4" />
             Generate Portfolio
@@ -338,7 +339,7 @@ export default function GeneratorPage() {
         </div>
       </div>
 
-      {/* Split Screen: Left A4 Preview (Independent Scroll) + Fixed Right Side Form */}
+      {/* Split Screen: Responsive A4 Preview + Side Form (Sidebar on top on mobile/tablet, right column on laptop/desktop) */}
       {templateData ? (
         <div
           className={`flex-1 min-h-0 grid gap-5 items-stretch ${
@@ -347,9 +348,9 @@ export default function GeneratorPage() {
         >
           <div
             ref={previewContainerRef}
-            className="lg:h-full overflow-y-auto overflow-x-auto pr-2 pb-6"
+            className="order-2 lg:order-1 lg:h-full overflow-y-auto overflow-x-hidden lg:pr-2 pb-6"
           >
-            <div className="min-w-[210mm]">
+            <ResponsiveA4Preview>
               <PortfolioTemplate
                 portfolioTitle={portfolioTitle}
                 categoryName={currentCategoryName}
@@ -362,11 +363,11 @@ export default function GeneratorPage() {
                 scrollTarget={scrollTarget}
                 scrollContainerRef={previewContainerRef}
               />
-            </div>
+            </ResponsiveA4Preview>
           </div>
 
           {editMode && (
-            <div className="no-print lg:h-full min-h-0">
+            <div className="no-print order-1 lg:order-2 lg:h-full min-h-0">
               <TemplateEditorSidebar
                 activeTab={activeTab}
                 onTabChange={handleTabChange}
@@ -400,16 +401,16 @@ export default function GeneratorPage() {
       {showPreviewModal && templateData && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex flex-col">
           {/* Top Preview Bar */}
-          <div className="bg-white border-b border-blue-100 px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-sky-50 text-blue-600 flex items-center justify-center">
+          <div className="bg-white border-b border-blue-100 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-sky-50 text-blue-600 flex items-center justify-center shrink-0">
                 <Eye className="w-4 h-4" />
               </div>
-              <div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900">
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
                   Final Portfolio Preview — {portfolioTitle}
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-500 hidden sm:block">
                   Review your pages below, then Save, Download PDF, or Generate a Public Share Link.
                 </p>
               </div>
@@ -418,15 +419,15 @@ export default function GeneratorPage() {
             <button
               type="button"
               onClick={() => setShowPreviewModal(false)}
-              className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+              className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
           {/* Scrollable Clean A4 Preview */}
-          <div className="flex-1 overflow-y-auto bg-[#EBF3FF]/90 py-8 px-4">
-            <div className="min-w-[210mm]">
+          <div className="flex-1 overflow-y-auto bg-[#EBF3FF]/90 py-5 sm:py-8 px-2 sm:px-4">
+            <ResponsiveA4Preview>
               <PortfolioTemplate
                 portfolioTitle={portfolioTitle}
                 categoryName={currentCategoryName}
@@ -436,16 +437,16 @@ export default function GeneratorPage() {
                 templateData={templateData}
                 editMode={false}
               />
-            </div>
+            </ResponsiveA4Preview>
           </div>
 
           {/* Bottom Sticky Action Bar */}
-          <div className="bg-white border-t border-blue-100 px-4 sm:px-6 py-3.5 shrink-0 shadow-lg">
-            <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="bg-white border-t border-blue-100 px-3 sm:px-6 py-3 sm:py-3.5 shrink-0 shadow-lg">
+            <div className="max-w-5xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               {/* Public URL display once generated */}
               <div className="flex-1 min-w-0">
                 {currentShareUrl ? (
-                  <div className="flex items-center gap-2 bg-[#F4F8FF] border border-blue-200 rounded-xl px-3 py-1.5 max-w-md">
+                  <div className="flex items-center gap-2 bg-[#F4F8FF] border border-blue-200 rounded-xl px-3 py-1.5 max-w-full lg:max-w-md">
                     <Link2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                     <span className="text-xs font-medium text-slate-700 truncate">
                       {currentShareUrl}
@@ -460,17 +461,17 @@ export default function GeneratorPage() {
                     </a>
                   </div>
                 ) : (
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs text-slate-500 hidden sm:inline">
                     Tip: Click &ldquo;Generate &amp; Copy Link&rdquo; to publish a shareable public URL.
                   </span>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
                 <button
                   type="button"
                   onClick={() => setShowPreviewModal(false)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   Back to Edit
@@ -480,7 +481,7 @@ export default function GeneratorPage() {
                   type="button"
                   onClick={handleSaveInsidePreview}
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-blue-200 bg-sky-50 hover:bg-sky-100 text-blue-700 text-xs font-bold cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl border border-blue-200 bg-sky-50 hover:bg-sky-100 text-blue-700 text-xs font-bold cursor-pointer disabled:opacity-60"
                 >
                   <Save className="w-3.5 h-3.5" />
                   {saving ? 'Saving...' : savedPortfolio ? 'Save Changes' : 'Generate & Save'}
@@ -490,7 +491,7 @@ export default function GeneratorPage() {
                   type="button"
                   onClick={handleGenerateAndCopyPublicLink}
                   disabled={generatingLink}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer shadow-xs"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer shadow-xs"
                 >
                   {copiedLink ? (
                     <>
@@ -500,7 +501,7 @@ export default function GeneratorPage() {
                   ) : (
                     <>
                       <Link2 className="w-3.5 h-3.5" />
-                      {generatingLink ? 'Generating Link...' : 'Generate & Copy Link'}
+                      {generatingLink ? 'Generating...' : 'Generate & Copy Link'}
                     </>
                   )}
                 </button>
@@ -509,10 +510,10 @@ export default function GeneratorPage() {
                   type="button"
                   onClick={handleDownloadPdf}
                   disabled={downloadingPdf}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer shadow-xs"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer shadow-xs"
                 >
                   <FileDown className="w-3.5 h-3.5" />
-                  {downloadingPdf ? 'Downloading PDF...' : 'Download PDF'}
+                  {downloadingPdf ? 'Downloading...' : 'Download PDF'}
                 </button>
               </div>
             </div>
