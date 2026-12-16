@@ -28,11 +28,15 @@ const portfolioSchema = new mongoose.Schema(
       trim: true,
       maxlength: [140, 'Portfolio title cannot exceed 140 characters'],
     },
-    clientName: {
+    shareId: {
       type: String,
+      unique: true,
+      index: true,
       trim: true,
-      default: '',
-      maxlength: [100, 'Client name cannot exceed 100 characters'],
+    },
+    isPublished: {
+      type: Boolean,
+      default: true,
     },
     category: {
       type: mongoose.Schema.Types.ObjectId,

@@ -4,9 +4,9 @@ import Layout from './components/Layout';
 import DashboardPage from './pages/DashboardPage';
 import ProjectsPage from './pages/ProjectsPage';
 import GeneratorPage from './pages/GeneratorPage';
-import DefaultTemplatePage from './pages/DefaultTemplatePage';
 import SavedPortfoliosPage from './pages/SavedPortfoliosPage';
 import PrintPortfolioPage from './pages/PrintPortfolioPage';
+import PublicPortfolioPage from './pages/PublicPortfolioPage';
 
 export default function App() {
   return (
@@ -14,6 +14,7 @@ export default function App() {
       <Toaster position="top-right" />
       <Routes>
         <Route path="/portfolios/:id/print" element={<PrintPortfolioPage />} />
+        <Route path="/share/:shareId" element={<PublicPortfolioPage />} />
         <Route
           path="*"
           element={
@@ -23,7 +24,6 @@ export default function App() {
                 <Route path="/projects" element={<ProjectsPage />} />
                 <Route path="/generator" element={<GeneratorPage />} />
                 <Route path="/generator/:id" element={<GeneratorPage />} />
-                <Route path="/default-template" element={<DefaultTemplatePage />} />
                 <Route path="/portfolios" element={<SavedPortfoliosPage />} />
               </Routes>
             </Layout>

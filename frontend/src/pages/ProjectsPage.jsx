@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Search,
@@ -13,10 +14,18 @@ import {
   Check,
   Images,
   FolderOpen,
+  LayoutGrid,
+  List,
+  Eye,
+  ChevronLeft,
+  ChevronRight,
+  Wand2,
+  ArrowRight,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { categoryApi, projectApi } from '../api/services';
 import { resolveAssetUrl } from '../utils/url';
+import { showDeleteConfirmToast } from '../utils/confirmToast';
 
 const EMPTY_PROJECT_FORM = {
   title: '',
@@ -30,6 +39,11 @@ const EMPTY_PROJECT_FORM = {
 };
 
 export default function ProjectsPage() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialView = searchParams.get('view') === 'categories' ? 'categories' : 'projects';
+
+  const [viewMode, setViewMode] = useState(initialView); // 'projects' | 'categories'
   const [categories, setCategories] = useState([]);
   const [projects, setProjects] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -37,23 +51,39 @@ export default function ProjectsPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
 
+  // Full Project Detail Modal state
+  const [viewingProject, setViewingProject] = useState(null);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+
   // Category modal state
   const [showCatModal, setShowCatModal] = useState(false);
   const [editingCat, setEditingCat] = useState(null);
-  const [catForm, setCatForm] = useState({ name: '', description: '', accentColor: '#4F46E5' });
+  const [catForm, setCatForm] = useState({ name: '', description: '', accentColor: '#2563EB' });
 
-  // Project modal state (supports multiple images)
+  // Project modal state (multiple Cloudinary images)
   const [showProjectModal, setShowProjectModal] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [projectForm, setProjectForm] = useState(EMPTY_PROJECT_FORM);
-  const [existingImages, setExistingImages] = useState([]); // [{ url, publicId }]
-  const [newImageFiles, setNewImageFiles] = useState([]); // File[]
-  const [newImagePreviews, setNewImagePreviews] = useState([]); // string[]
+  const [existingImages, setExistingImages] = useState([]);
+  const [newImageFiles, setNewImageFiles] = useState([]);
+  const [newImagePreviews, setNewImagePreviews] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
   // Inline quick category creation inside Project modal
   const [quickCatOpen, setQuickCatOpen] = useState(false);
   const [quickCatName, setQuickCatName] = useState('');
+
+  useEffect(() => {
+    const paramView = searchParams.get('view');
+    if (paramView === 'categories' || paramView === 'projects') {
+      setViewMode(paramView);
+    }
+  }, [searchParams]);
+
+  const switchViewMode = (mode) => {
+    setViewMode(mode);
+    setSearchParams(mode === 'categories' ? { view: 'categories' } : {});
+  };
 
   const fetchData = async () => {
     try {
@@ -81,7 +111,11 @@ export default function ProjectsPage() {
   const filteredCategories = useMemo(() => {
     const q = categorySearch.trim().toLowerCase();
     if (!q) return categories;
-    return categories.filter((c) => c.name.toLowerCase().includes(q));
+    return categories.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        (c.description || '').toLowerCase().includes(q)
+    );
   }, [categories, categorySearch]);
 
   const totalAllProjects = useMemo(
@@ -99,9 +133,14 @@ export default function ProjectsPage() {
     fetchData();
   };
 
+  const openProjectDetail = (proj) => {
+    setViewingProject(proj);
+    setActiveImageIdx(0);
+  };
+
   const openAddCategory = () => {
     setEditingCat(null);
-    setCatForm({ name: '', description: '', accentColor: '#4F46E5' });
+    setCatForm({ name: '', description: '', accentColor: '#2563EB' });
     setShowCatModal(true);
   };
 
@@ -110,7 +149,7 @@ export default function ProjectsPage() {
     setCatForm({
       name: cat.name,
       description: cat.description || '',
-      accentColor: cat.accentColor || '#4F46E5',
+      accentColor: cat.accentColor || '#2563EB',
     });
     setShowCatModal(true);
   };
@@ -132,16 +171,17 @@ export default function ProjectsPage() {
     }
   };
 
-  const handleDeleteCategory = async (cat) => {
-    if (!window.confirm(`Delete category "${cat.name}"?`)) return;
-    try {
-      await categoryApi.remove(cat._id);
-      toast.success('Category deleted');
-      if (selectedCategory === cat._id) setSelectedCategory('all');
-      fetchData();
-    } catch (err) {
-      toast.error(err.message);
-    }
+  const handleDeleteCategory = (cat) => {
+    showDeleteConfirmToast(`Delete category "${cat.name}"?`, async () => {
+      try {
+        await categoryApi.remove(cat._id);
+        toast.success('Category deleted');
+        if (selectedCategory === cat._id) setSelectedCategory('all');
+        fetchData();
+      } catch (err) {
+        toast.error(err.message);
+      }
+    });
   };
 
   const openAddProject = () => {
@@ -161,6 +201,7 @@ export default function ProjectsPage() {
   };
 
   const openEditProject = (proj) => {
+    setViewingProject(null);
     setEditingProject(proj);
     setProjectForm({
       title: proj.title,
@@ -276,358 +317,680 @@ export default function ProjectsPage() {
     }
   };
 
-  const handleDeleteProject = async (proj) => {
-    if (!window.confirm(`Delete project "${proj.title}"?`)) return;
-    try {
-      await projectApi.remove(proj._id);
-      toast.success('Project deleted');
-      fetchData();
-    } catch (err) {
-      toast.error(err.message);
-    }
+  const handleDeleteProject = (proj) => {
+    showDeleteConfirmToast(`Delete project "${proj.title}"?`, async () => {
+      try {
+        await projectApi.remove(proj._id);
+        toast.success('Project deleted');
+        if (viewingProject?._id === proj._id) setViewingProject(null);
+        fetchData();
+      } catch (err) {
+        toast.error(err.message);
+      }
+    });
   };
 
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+      {/* Page Header + View Switcher */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Categories & Project Library
+            Categories &amp; Project Library
           </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Organize domains on the left and manage your project case studies, screenshots, and YouTube links.
+            Browse all categories, view complete project details &amp; galleries, or add new builds.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openAddProject}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm shadow-indigo-500/20 transition-colors cursor-pointer shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          Add New Project
-        </button>
-      </div>
-
-      {/* Main Two-Column Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-[290px_1fr] gap-6 items-start">
-        {/* ==================== LEFT: SCALABLE CATEGORY SIDEBAR (50+ READY) ==================== */}
-        <aside className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden lg:sticky lg:top-22">
-          <div className="px-4 py-3.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">Categories</h2>
-              <span className="text-[11px] text-slate-500">{categories.length} total</span>
-            </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {/* View Toggle: Projects vs Full Categories List */}
+          <div className="inline-flex items-center p-1 rounded-xl bg-blue-100/70 border border-blue-200/70">
             <button
               type="button"
-              onClick={openAddCategory}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer transition-colors"
+              onClick={() => switchViewMode('projects')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                viewMode === 'projects'
+                  ? 'bg-white text-blue-700 shadow-2xs'
+                  : 'text-slate-600 hover:text-blue-700'
+              }`}
             >
-              <Plus className="w-3.5 h-3.5" />
-              New
+              <LayoutGrid className="w-3.5 h-3.5" />
+              Projects ({projects.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => switchViewMode('categories')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                viewMode === 'categories'
+                  ? 'bg-white text-blue-700 shadow-2xs'
+                  : 'text-slate-600 hover:text-blue-700'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              All Categories ({categories.length})
             </button>
           </div>
 
-          {/* Search Categories (handles 50+ categories cleanly) */}
-          <div className="p-3 border-b border-slate-100">
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <button
+            type="button"
+            onClick={openAddCategory}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 text-blue-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Add Category
+          </button>
+
+          <button
+            type="button"
+            onClick={openAddProject}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-blue-500/20 transition-colors cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            Add Project
+          </button>
+        </div>
+      </div>
+
+      {/* ==================== TAB A: FULL CATEGORIES DIRECTORY VIEW ==================== */}
+      {viewMode === 'categories' ? (
+        <div className="space-y-5">
+          <div className="bg-white rounded-2xl border border-blue-100 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+            <div className="text-sm font-bold text-slate-900">
+              All Categories Directory ({filteredCategories.length})
+            </div>
+            <div className="relative w-full sm:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={categorySearch}
                 onChange={(e) => setCategorySearch(e.target.value)}
-                placeholder="Search categories..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                placeholder="Search category name or description..."
+                className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50/50 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               />
             </div>
           </div>
 
-          {/* Scrollable List */}
-          <div className="p-2 max-h-[460px] overflow-y-auto space-y-0.5">
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('all')}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                selectedCategory === 'all'
-                  ? 'bg-indigo-600 text-white shadow-2xs'
-                  : 'text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <FolderOpen className="w-3.5 h-3.5" />
-                All Projects
-              </span>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[11px] ${
-                  selectedCategory === 'all' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                }`}
-              >
-                {totalAllProjects}
-              </span>
-            </button>
-
-            {filteredCategories.length === 0 ? (
-              <div className="py-6 text-center text-xs text-slate-400">
-                No matching categories
-              </div>
-            ) : (
-              filteredCategories.map((cat) => {
-                const active = selectedCategory === cat._id;
-                return (
-                  <div
-                    key={cat._id}
-                    className={`group flex items-center justify-between rounded-xl px-2.5 py-2 transition-colors ${
-                      active ? 'bg-indigo-50 text-indigo-950' : 'text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCategory(cat._id)}
-                      className="flex-1 flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: cat.accentColor || '#4F46E5' }}
-                      />
-                      <span className="text-xs font-semibold truncate">{cat.name}</span>
-                    </button>
-
-                    <div className="flex items-center gap-1 shrink-0 ml-2">
-                      {/* Edit / Delete appear cleanly only on hover or when selected */}
-                      <div className="hidden group-hover:flex items-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => openEditCategory(cat)}
-                          title="Edit category"
-                          className="p-1 rounded hover:bg-white text-slate-400 hover:text-slate-800 cursor-pointer"
-                        >
-                          <Pencil className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteCategory(cat)}
-                          title="Delete category"
-                          className="p-1 rounded hover:bg-white text-slate-400 hover:text-red-600 cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                          active
-                            ? 'bg-indigo-100 text-indigo-800'
-                            : 'bg-slate-100 text-slate-500'
-                        }`}
-                      >
-                        {cat.projectCount ?? 0}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </aside>
-
-        {/* ==================== RIGHT: PROJECTS WORKSPACE ==================== */}
-        <section className="space-y-5 min-w-0">
-          {/* Search & Active Filter Header */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div className="text-sm font-bold text-slate-900">
-                {selectedCategoryObj ? selectedCategoryObj.name : 'All Projects'}
-                <span className="ml-2 text-xs font-normal text-slate-500">
-                  ({projects.length} shown)
-                </span>
-              </div>
-              {selectedCategoryObj?.description && (
-                <p className="text-xs text-slate-500 mt-0.5">{selectedCategoryObj.description}</p>
-              )}
-            </div>
-
-            <form onSubmit={handleSearchSubmit} className="flex gap-2 w-full sm:w-auto">
-              <div className="relative flex-1 sm:w-64">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search projects..."
-                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900/10"
-                />
-              </div>
-              <button
-                type="submit"
-                className="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold cursor-pointer"
-              >
-                Search
-              </button>
-            </form>
-          </div>
-
-          {/* Projects Grid */}
-          {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="h-72 rounded-2xl bg-slate-200 animate-pulse" />
-              ))}
-            </div>
-          ) : projects.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
-              <p className="text-slate-600 text-sm font-medium">
-                No projects found in this selection.
-              </p>
-              <button
-                type="button"
-                onClick={openAddProject}
-                className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
-              >
-                <Plus className="w-4 h-4" /> Add Project
-              </button>
+          {filteredCategories.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-dashed border-blue-200 p-12 text-center text-sm text-slate-500">
+              No categories found.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {projects.map((proj) => {
-                const imgs = proj.images || [];
-                const coverImg = imgs[0]?.url || '';
-                return (
-                  <div
-                    key={proj._id}
-                    className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-2xs hover:border-indigo-200 hover:shadow-md transition-all flex flex-col"
-                  >
-                    <div className="relative h-44 bg-slate-100 border-b border-slate-100">
-                      {coverImg && (
-                        <img
-                          src={resolveAssetUrl(coverImg)}
-                          alt={proj.title}
-                          className="w-full h-full object-cover"
-                        />
-                      )}
-
-                      {/* Subtle Category Tag */}
-                      <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-white/95 backdrop-blur text-[11px] font-semibold text-indigo-700 border border-indigo-100 shadow-xs">
-                        {proj.category?.name || 'Category'}
-                      </span>
-
-                      {/* Multi-image badge */}
-                      {imgs.length > 1 && (
-                        <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-semibold">
-                          <Images className="w-3 h-3" />
-                          {imgs.length} photos
-                        </span>
-                      )}
-
-                      {/* Featured Star Toggle */}
-                      <button
-                        type="button"
-                        onClick={() => handleToggleFeatured(proj)}
-                        title={proj.isFeatured ? 'Featured in Top 5' : 'Mark as Featured'}
-                        className={`absolute top-3 right-3 p-1.5 rounded-lg border shadow-xs transition-colors cursor-pointer ${
-                          proj.isFeatured
-                            ? 'bg-amber-50 border-amber-200 text-amber-500'
-                            : 'bg-white/95 border-slate-200 text-slate-400 hover:text-amber-500'
-                        }`}
-                      >
-                        <Star className={`w-3.5 h-3.5 ${proj.isFeatured ? 'fill-current' : ''}`} />
-                      </button>
-                    </div>
-
-                    <div className="p-4 flex-1 flex flex-col justify-between">
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900 line-clamp-1">
-                          {proj.title}
-                        </h3>
-                        <p className="text-xs text-slate-600 mt-1.5 line-clamp-2 leading-relaxed">
-                          {proj.description}
-                        </p>
-
-                        {proj.techStack?.length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-3">
-                            {proj.techStack.slice(0, 3).map((tech, idx) => (
-                              <span
-                                key={idx}
-                                className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-medium"
-                              >
-                                {tech}
-                              </span>
-                            ))}
+            <div className="bg-white rounded-2xl border border-blue-100 shadow-2xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#EEF5FF] border-b border-blue-100 text-xs uppercase text-slate-600">
+                    <tr>
+                      <th className="px-5 py-3.5 font-semibold">Category</th>
+                      <th className="px-5 py-3.5 font-semibold">Description</th>
+                      <th className="px-5 py-3.5 font-semibold">Projects</th>
+                      <th className="px-5 py-3.5 font-semibold text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredCategories.map((cat) => (
+                      <tr key={cat._id} className="hover:bg-[#F7FAFF] transition-colors">
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className="w-3 h-3 rounded-full shrink-0"
+                              style={{ backgroundColor: cat.accentColor || '#2563EB' }}
+                            />
+                            <span className="font-bold text-slate-900">{cat.name}</span>
                           </div>
-                        )}
-                      </div>
-
-                      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                          {proj.liveLink && (
-                            <a
-                              href={proj.liveLink}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+                        </td>
+                        <td className="px-5 py-4 text-xs text-slate-600 max-w-md">
+                          {cat.description || '—'}
+                        </td>
+                        <td className="px-5 py-4">
+                          <span className="px-2.5 py-1 rounded-full bg-sky-50 text-blue-700 border border-sky-100 text-xs font-bold">
+                            {cat.projectCount ?? 0} projects
+                          </span>
+                        </td>
+                        <td className="px-5 py-4">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedCategory(cat._id);
+                                switchViewMode('projects');
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200 bg-sky-50/70 hover:bg-sky-100 text-blue-700 text-xs font-semibold cursor-pointer"
                             >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                              Live
-                            </a>
-                          )}
-                          {proj.githubLink && (
-                            <a
-                              href={proj.githubLink}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:text-slate-900 hover:underline"
+                              View Projects <ArrowRight className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={(cat.projectCount ?? 0) === 0}
+                              onClick={() => navigate(`/generator?categoryId=${cat._id}`)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
                             >
-                              <Github className="w-3.5 h-3.5" />
-                              GitHub
-                            </a>
-                          )}
-                          {proj.youtubeLink && (
-                            <a
-                              href={proj.youtubeLink}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:underline"
+                              <Wand2 className="w-3 h-3" />
+                              Generate
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditCategory(cat)}
+                              className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"
+                              title="Edit Category"
                             >
-                              <PlayCircle className="w-3.5 h-3.5" />
-                              Demo
-                            </a>
-                          )}
-                          {!proj.liveLink && !proj.githubLink && !proj.youtubeLink && (
-                            <span className="text-[11px] text-slate-400">No links</span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEditProject(proj)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
-                            title="Edit Project"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteProject(proj)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                            title="Delete Project"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCategory(cat)}
+                              className="p-1.5 rounded-lg border border-slate-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                              title="Delete Category"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
-        </section>
-      </div>
+        </div>
+      ) : (
+        /* ==================== TAB B: SIDEBAR + PROJECTS GRID ==================== */
+        <div className="grid grid-cols-1 lg:grid-cols-[290px_1fr] gap-6 items-start">
+          {/* LEFT: SCALABLE CATEGORY SIDEBAR */}
+          <aside className="bg-white rounded-2xl border border-blue-100 shadow-2xs overflow-hidden lg:sticky lg:top-22">
+            <div className="px-4 py-3.5 border-b border-blue-100 bg-gradient-to-r from-[#EBF4FF] to-[#EEF0FF] flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Categories</h2>
+                <span className="text-[11px] text-slate-600">{categories.length} total</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => switchViewMode('categories')}
+                className="text-[11px] font-bold text-blue-700 hover:underline cursor-pointer"
+              >
+                See All List
+              </button>
+            </div>
+
+            <div className="p-3 border-b border-slate-100">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={categorySearch}
+                  onChange={(e) => setCategorySearch(e.target.value)}
+                  placeholder="Search categories..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                />
+              </div>
+            </div>
+
+            <div className="p-2 max-h-[460px] overflow-y-auto space-y-0.5">
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('all')}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                  selectedCategory === 'all'
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'text-slate-700 hover:bg-blue-50/70'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  All Projects
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[11px] ${
+                    selectedCategory === 'all' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {totalAllProjects}
+                </span>
+              </button>
+
+              {filteredCategories.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400">
+                  No matching categories
+                </div>
+              ) : (
+                filteredCategories.map((cat) => {
+                  const active = selectedCategory === cat._id;
+                  return (
+                    <div
+                      key={cat._id}
+                      className={`group flex items-center justify-between rounded-xl px-2.5 py-2 transition-colors ${
+                        active ? 'bg-sky-50 text-blue-900 border border-blue-200/70' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCategory(cat._id)}
+                        className="flex-1 flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: cat.accentColor || '#2563EB' }}
+                        />
+                        <span className="text-xs font-semibold truncate">{cat.name}</span>
+                      </button>
+
+                      <div className="flex items-center gap-1 shrink-0 ml-2">
+                        <div className="hidden group-hover:flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditCategory(cat)}
+                            title="Edit category"
+                            className="p-1 rounded hover:bg-white text-slate-400 hover:text-blue-700 cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCategory(cat)}
+                            title="Delete category"
+                            className="p-1 rounded hover:bg-white text-slate-400 hover:text-red-600 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                            active ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-500'
+                          }`}
+                        >
+                          {cat.projectCount ?? 0}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </aside>
+
+          {/* RIGHT: PROJECTS WORKSPACE */}
+          <section className="space-y-5 min-w-0">
+            <div className="bg-white rounded-2xl border border-blue-100 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+              <div>
+                <div className="text-sm font-bold text-slate-900">
+                  {selectedCategoryObj ? selectedCategoryObj.name : 'All Projects'}
+                  <span className="ml-2 text-xs font-normal text-slate-500">
+                    ({projects.length} shown)
+                  </span>
+                </div>
+                {selectedCategoryObj?.description && (
+                  <p className="text-xs text-slate-500 mt-0.5">{selectedCategoryObj.description}</p>
+                )}
+              </div>
+
+              <form onSubmit={handleSearchSubmit} className="flex gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search projects..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-blue-200 text-blue-700 text-xs font-semibold cursor-pointer"
+                >
+                  Search
+                </button>
+              </form>
+            </div>
+
+            {loading ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                {[1, 2, 3].map((n) => (
+                  <div key={n} className="h-72 rounded-2xl bg-blue-100/60 animate-pulse" />
+                ))}
+              </div>
+            ) : projects.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-dashed border-blue-200 p-12 text-center">
+                <p className="text-slate-600 text-sm font-medium">
+                  No projects found in this selection.
+                </p>
+                <button
+                  type="button"
+                  onClick={openAddProject}
+                  className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" /> Add Project
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                {projects.map((proj) => {
+                  const imgs = proj.images || [];
+                  const coverImg = imgs[0]?.url || '';
+                  return (
+                    <div
+                      key={proj._id}
+                      className="bg-white rounded-2xl border border-blue-100 overflow-hidden shadow-2xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col"
+                    >
+                      <div
+                        onClick={() => openProjectDetail(proj)}
+                        className="relative h-44 bg-slate-100 border-b border-slate-100 cursor-pointer group"
+                      >
+                        {coverImg && (
+                          <img
+                            src={resolveAssetUrl(coverImg)}
+                            alt={proj.title}
+                            className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                          />
+                        )}
+
+                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-white/95 backdrop-blur text-[11px] font-semibold text-blue-700 border border-blue-100 shadow-xs">
+                          {proj.category?.name || 'Category'}
+                        </span>
+
+                        {imgs.length > 1 && (
+                          <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-semibold">
+                            <Images className="w-3 h-3" />
+                            {imgs.length} photos
+                          </span>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleFeatured(proj);
+                          }}
+                          title={proj.isFeatured ? 'Featured in Top 5' : 'Mark as Featured'}
+                          className={`absolute top-3 right-3 p-1.5 rounded-lg border shadow-xs transition-colors cursor-pointer ${
+                            proj.isFeatured
+                              ? 'bg-amber-50 border-amber-200 text-amber-500'
+                              : 'bg-white/95 border-slate-200 text-slate-400 hover:text-amber-500'
+                          }`}
+                        >
+                          <Star className={`w-3.5 h-3.5 ${proj.isFeatured ? 'fill-current' : ''}`} />
+                        </button>
+                      </div>
+
+                      <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div>
+                          <h3
+                            onClick={() => openProjectDetail(proj)}
+                            className="text-sm font-bold text-slate-900 hover:text-blue-700 line-clamp-1 cursor-pointer"
+                          >
+                            {proj.title}
+                          </h3>
+                          <p className="text-xs text-slate-600 mt-1.5 line-clamp-2 leading-relaxed">
+                            {proj.description}
+                          </p>
+
+                          {proj.techStack?.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-3">
+                              {proj.techStack.slice(0, 3).map((tech, idx) => (
+                                <span
+                                  key={idx}
+                                  className="px-2 py-0.5 rounded-md bg-sky-50 text-blue-700 text-[10px] font-medium"
+                                >
+                                  {tech}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            {proj.liveLink && (
+                              <a
+                                href={proj.liveLink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                                Live
+                              </a>
+                            )}
+                            {proj.githubLink && (
+                              <a
+                                href={proj.githubLink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 hover:underline"
+                              >
+                                <Github className="w-3.5 h-3.5" />
+                                GitHub
+                              </a>
+                            )}
+                            {proj.youtubeLink && (
+                              <a
+                                href={proj.youtubeLink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:underline"
+                              >
+                                <PlayCircle className="w-3.5 h-3.5" />
+                                Demo
+                              </a>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openProjectDetail(proj)}
+                              className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 cursor-pointer"
+                              title="View Full Details"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditProject(proj)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-blue-50 cursor-pointer"
+                              title="Edit Project"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProject(proj)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                              title="Delete Project"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* ==================== FULL PROJECT DETAIL MODAL (GALLERY + FULL INFO) ==================== */}
+      {viewingProject && (
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl border border-blue-100 my-6">
+            {/* Modal Top Header */}
+            <div className="px-6 py-4 border-b border-blue-100 bg-gradient-to-r from-[#EBF4FF] to-[#EEF0FF] flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="px-2.5 py-1 rounded-lg bg-white text-blue-700 border border-blue-200 text-xs font-bold shrink-0">
+                  {viewingProject.category?.name || 'Project'}
+                </span>
+                {viewingProject.isFeatured && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-semibold shrink-0">
+                    <Star className="w-3 h-3 fill-current" /> Top 5 Featured
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingProject(null)}
+                className="p-1.5 rounded-lg bg-white/80 hover:bg-white text-slate-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+              {/* Interactive Multi-Image Gallery */}
+              {(() => {
+                const imgs = viewingProject.images || [];
+                const activeImg = imgs[activeImageIdx]?.url || imgs[0]?.url || '';
+                return (
+                  <div className="space-y-3">
+                    <div className="relative rounded-2xl overflow-hidden border border-blue-100 bg-slate-100 h-72 sm:h-80">
+                      {activeImg && (
+                        <img
+                          src={resolveAssetUrl(activeImg)}
+                          alt={viewingProject.title}
+                          className="w-full h-full object-contain bg-slate-950/5"
+                        />
+                      )}
+                      {imgs.length > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveImageIdx((prev) => (prev - 1 + imgs.length) % imgs.length)
+                            }
+                            className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/90 hover:bg-white text-slate-800 shadow cursor-pointer"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveImageIdx((prev) => (prev + 1) % imgs.length)
+                            }
+                            className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/90 hover:bg-white text-slate-800 shadow cursor-pointer"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                          <span className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-slate-900/75 text-white text-xs font-semibold">
+                            {activeImageIdx + 1} / {imgs.length}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    {imgs.length > 1 && (
+                      <div className="flex gap-2.5 overflow-x-auto pb-1">
+                        {imgs.map((img, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setActiveImageIdx(idx)}
+                            className={`w-20 h-14 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer transition-all ${
+                              activeImageIdx === idx
+                                ? 'border-blue-600 shadow-sm'
+                                : 'border-slate-200 opacity-70 hover:opacity-100'
+                            }`}
+                          >
+                            <img
+                              src={resolveAssetUrl(img.url)}
+                              alt={`Screenshot ${idx + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Full Title & Uncut Description */}
+              <div>
+                <h2 className="text-xl font-extrabold text-slate-900">
+                  {viewingProject.title}
+                </h2>
+                <p className="text-sm text-slate-600 mt-2.5 leading-relaxed whitespace-pre-line">
+                  {viewingProject.description}
+                </p>
+              </div>
+
+              {/* Complete Tech Stack */}
+              {viewingProject.techStack?.length > 0 && (
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                    Tech Stack
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {viewingProject.techStack.map((tech, idx) => (
+                      <span
+                        key={idx}
+                        className="px-3 py-1 rounded-full bg-sky-50 text-blue-700 border border-sky-100 text-xs font-semibold"
+                      >
+                        {tech}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* All Project Links + Edit Action */}
+              <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {viewingProject.liveLink && (
+                    <a
+                      href={viewingProject.liveLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Open Live Site
+                    </a>
+                  )}
+                  {viewingProject.githubLink && (
+                    <a
+                      href={viewingProject.githubLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold"
+                    >
+                      <Github className="w-3.5 h-3.5" />
+                      View GitHub
+                    </a>
+                  )}
+                  {viewingProject.youtubeLink && (
+                    <a
+                      href={viewingProject.youtubeLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold"
+                    >
+                      <PlayCircle className="w-3.5 h-3.5" />
+                      Watch YouTube Demo
+                    </a>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openEditProject(viewingProject)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-blue-200 bg-sky-50 hover:bg-sky-100 text-blue-700 text-xs font-semibold cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Edit Project
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ==================== CATEGORY MODAL ==================== */}
       {showCatModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-blue-100">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-slate-900">
                 {editingCat ? 'Edit Category' : 'Create Category'}
@@ -652,7 +1015,7 @@ export default function ProjectsPage() {
                   value={catForm.name}
                   onChange={(e) => setCatForm({ ...catForm, name: e.target.value })}
                   placeholder="e.g., MERN Stack, WordPress, Shopify"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-500"
                 />
               </div>
               <div>
@@ -663,7 +1026,7 @@ export default function ProjectsPage() {
                   rows={2}
                   value={catForm.description}
                   onChange={(e) => setCatForm({ ...catForm, description: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-500"
                 />
               </div>
               <div>
@@ -690,7 +1053,7 @@ export default function ProjectsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
                 >
                   {editingCat ? 'Save Changes' : 'Create Category'}
                 </button>
@@ -700,10 +1063,10 @@ export default function ProjectsPage() {
         </div>
       )}
 
-      {/* ==================== PROJECT MODAL (MULTIPLE CLOUDINARY IMAGES) ==================== */}
+      {/* ==================== ADD / EDIT PROJECT MODAL ==================== */}
       {showProjectModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-xl border border-slate-200 my-8">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-xl border border-blue-100 my-8">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-slate-900">
                 {editingProject ? 'Edit Project' : 'Add New Project'}
@@ -729,7 +1092,7 @@ export default function ProjectsPage() {
                     value={projectForm.title}
                     onChange={(e) => setProjectForm({ ...projectForm, title: e.target.value })}
                     placeholder="e.g., FinFlow Billing SaaS"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
@@ -739,7 +1102,7 @@ export default function ProjectsPage() {
                     <button
                       type="button"
                       onClick={() => setQuickCatOpen(!quickCatOpen)}
-                      className="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer"
                     >
                       {quickCatOpen ? 'Cancel' : '+ Quick Add'}
                     </button>
@@ -752,12 +1115,12 @@ export default function ProjectsPage() {
                         value={quickCatName}
                         onChange={(e) => setQuickCatName(e.target.value)}
                         placeholder="Category name"
-                        className="flex-1 px-2.5 py-2 rounded-xl border border-indigo-300 text-sm"
+                        className="flex-1 px-2.5 py-2 rounded-xl border border-blue-300 text-sm"
                       />
                       <button
                         type="button"
                         onClick={handleQuickCreateCategory}
-                        className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+                        className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
                       >
                         <Check className="w-4 h-4" />
                       </button>
@@ -792,7 +1155,7 @@ export default function ProjectsPage() {
                     setProjectForm({ ...projectForm, description: e.target.value })
                   }
                   placeholder="Key features, architecture, and business outcome..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -858,7 +1221,7 @@ export default function ProjectsPage() {
                 </div>
               </div>
 
-              {/* Multiple Images Upload (Cloudinary) */}
+              {/* Multiple Images Upload */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label className="text-xs font-semibold text-slate-700">
@@ -893,7 +1256,7 @@ export default function ProjectsPage() {
                     {newImagePreviews.map((src, idx) => (
                       <div
                         key={`new-${idx}`}
-                        className="relative group rounded-lg overflow-hidden border border-indigo-200 h-16 bg-slate-100"
+                        className="relative group rounded-lg overflow-hidden border border-blue-200 h-16 bg-slate-100"
                       >
                         <img
                           src={src}
@@ -912,8 +1275,8 @@ export default function ProjectsPage() {
                   </div>
                 )}
 
-                <label className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer">
-                  <Upload className="w-4 h-4 text-slate-500" />
+                <label className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-blue-200 bg-[#F7FAFF] hover:bg-blue-50 text-xs font-semibold text-blue-700 cursor-pointer">
+                  <Upload className="w-4 h-4 text-blue-600" />
                   <span>Choose One or Multiple Screenshots (Uploads to Cloudinary)</span>
                   <input
                     type="file"
@@ -925,7 +1288,6 @@ export default function ProjectsPage() {
                 </label>
               </div>
 
-              {/* Clear Featured Checkbox (Priority removed!) */}
               <div className="pt-2 border-t border-slate-100">
                 <label className="inline-flex items-start gap-2.5 cursor-pointer">
                   <input
@@ -934,7 +1296,7 @@ export default function ProjectsPage() {
                     onChange={(e) =>
                       setProjectForm({ ...projectForm, isFeatured: e.target.checked })
                     }
-                    className="w-4 h-4 mt-0.5 rounded text-indigo-600"
+                    className="w-4 h-4 mt-0.5 rounded text-blue-600"
                   />
                   <div>
                     <div className="text-xs font-semibold text-slate-800">
@@ -958,7 +1320,7 @@ export default function ProjectsPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
                 >
                   {submitting
                     ? 'Uploading & Saving...'
