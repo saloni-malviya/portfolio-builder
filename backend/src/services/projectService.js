@@ -102,15 +102,13 @@ const updateProject = async (id, data, files = []) => {
     project.category = data.category;
   }
 
+  let removedImages = [];
+
   if (data.existingImages !== undefined || (files && files.length > 0)) {
     const keptImages =
       data.existingImages !== undefined
         ? parseExistingImages(data.existingImages)
         : project.images;
-
-    const keptUrls = new Set(keptImages.map((img) => img.url));
-    const removedImages = project.images.filter((img) => !keptUrls.has(img.url));
-    await Promise.all(removedImages.map((img) => uploadService.deleteFromCloudinary(img.publicId)));
 
     const newUploads =
       files && files.length > 0 ? await uploadService.uploadMultipleImages(files) : [];
@@ -119,6 +117,9 @@ const updateProject = async (id, data, files = []) => {
     if (combined.length === 0) {
       throw new AppError('Project must have at least one image', 400);
     }
+
+    const keptUrls = new Set(keptImages.map((img) => img.url));
+    removedImages = project.images.filter((img) => !keptUrls.has(img.url));
     project.images = combined;
   }
 
@@ -133,6 +134,12 @@ const updateProject = async (id, data, files = []) => {
   }
 
   await project.save();
+
+  // Delete removed assets only after validation and DB save succeed
+  if (removedImages.length > 0) {
+    await Promise.all(removedImages.map((img) => uploadService.deleteFromCloudinary(img.publicId)));
+  }
+
   return project.populate('category', 'name accentColor');
 };
 
