@@ -26,12 +26,25 @@ import toast from 'react-hot-toast';
 import { categoryApi, projectApi } from '../api/services';
 import { resolveAssetUrl } from '../utils/url';
 import { showDeleteConfirmToast } from '../utils/confirmToast';
+import {
+  RichBulletListField,
+  RichCommaField,
+  RichTagListField,
+  RichTextField,
+  RichTextProvider,
+  RichTextToolbar,
+} from '../components/RichTextEditor';
+import { formatRichHtml, splitRichCommaList, stripRichText } from '../utils/richText';
 
 const EMPTY_PROJECT_FORM = {
   title: '',
   category: '',
-  description: '',
-  techStack: '',
+  highlights: '',
+  challenge: '',
+  solution: '',
+  results: [],
+  clientQuote: '',
+  techStack: [],
   youtubeLink: '',
   liveLink: '',
   githubLink: '',
@@ -105,6 +118,7 @@ export default function ProjectsPage() {
   const [showProjectModal, setShowProjectModal] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [projectForm, setProjectForm] = useState(EMPTY_PROJECT_FORM);
+  const [techStackDraft, setTechStackDraft] = useState('');
   const [existingImages, setExistingImages] = useState([]);
   const [newImageFiles, setNewImageFiles] = useState([]);
   const [newImagePreviews, setNewImagePreviews] = useState([]);
@@ -234,6 +248,7 @@ export default function ProjectsPage() {
           ? selectedCategory
           : categories[0]?._id || '',
     });
+    setTechStackDraft('');
     setExistingImages([]);
     setNewImageFiles([]);
     setNewImagePreviews([]);
@@ -247,13 +262,18 @@ export default function ProjectsPage() {
     setProjectForm({
       title: proj.title,
       category: proj.category?._id || proj.category,
-      description: proj.description,
-      techStack: (proj.techStack || []).join(', '),
+      highlights: (proj.highlights || []).join(', '),
+      challenge: proj.challenge || proj.description || '',
+      solution: proj.solution || '',
+      results: Array.isArray(proj.results) ? proj.results : [],
+      clientQuote: proj.clientQuote || '',
+      techStack: Array.isArray(proj.techStack) ? proj.techStack : [],
       youtubeLink: proj.youtubeLink || '',
       liveLink: proj.liveLink || '',
       githubLink: proj.githubLink || '',
       isFeatured: Boolean(proj.isFeatured),
     });
+    setTechStackDraft('');
     setExistingImages(proj.images || []);
     setNewImageFiles([]);
     setNewImagePreviews([]);
@@ -304,6 +324,24 @@ export default function ProjectsPage() {
   const handleSaveProject = async (e) => {
     e.preventDefault();
 
+    if (!stripRichText(projectForm.title)) {
+      toast.error('Please enter Project Name');
+      return;
+    }
+
+    if (!projectForm.category) {
+      toast.error('Please select a Category');
+      return;
+    }
+
+    if (
+      stripRichText(projectForm.challenge).length < 5 &&
+      stripRichText(projectForm.solution).length < 5
+    ) {
+      toast.error('Please enter Challenge & Solution (at least 5 characters)');
+      return;
+    }
+
     if (existingImages.length + newImageFiles.length === 0) {
       toast.error('Please upload at least 1 project image');
       return;
@@ -311,11 +349,33 @@ export default function ProjectsPage() {
 
     setSubmitting(true);
     try {
+      const combinedDesc = [projectForm.challenge, projectForm.solution]
+        .map((s) => String(s || '').trim())
+        .filter((s) => stripRichText(s).length > 0)
+        .join('<br /><br />');
+
+      const cleanResults = (Array.isArray(projectForm.results) ? projectForm.results : [])
+        .map((r) => String(r || '').trim())
+        .filter((r) => stripRichText(r).length > 0);
+
+      const pendingTech = splitRichCommaList(techStackDraft);
+      const cleanTechStack = [
+        ...(Array.isArray(projectForm.techStack) ? projectForm.techStack : []),
+        ...pendingTech,
+      ]
+        .map((t) => String(t || '').trim())
+        .filter((t) => stripRichText(t).length > 0);
+
       const fd = new FormData();
       fd.append('title', projectForm.title);
       fd.append('category', projectForm.category);
-      fd.append('description', projectForm.description);
-      fd.append('techStack', projectForm.techStack);
+      fd.append('highlights', JSON.stringify(splitRichCommaList(projectForm.highlights)));
+      fd.append('challenge', projectForm.challenge);
+      fd.append('solution', projectForm.solution);
+      fd.append('results', JSON.stringify(cleanResults));
+      fd.append('clientQuote', projectForm.clientQuote);
+      fd.append('description', combinedDesc);
+      fd.append('techStack', JSON.stringify(cleanTechStack));
       fd.append('youtubeLink', projectForm.youtubeLink);
       fd.append('liveLink', projectForm.liveLink);
       fd.append('githubLink', projectForm.githubLink);
@@ -359,7 +419,7 @@ export default function ProjectsPage() {
   };
 
   const handleDeleteProject = (proj) => {
-    showDeleteConfirmToast(`Delete project "${proj.title}"?`, async () => {
+    showDeleteConfirmToast(`Delete project "${stripRichText(proj.title)}"?`, async () => {
       try {
         await projectApi.remove(proj._id);
         toast.success('Project deleted');
@@ -740,7 +800,7 @@ export default function ProjectsPage() {
                         {coverImg && (
                           <img
                             src={resolveAssetUrl(coverImg)}
-                            alt={proj.title}
+                            alt={stripRichText(proj.title)}
                             className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
                           />
                         )}
@@ -779,10 +839,10 @@ export default function ProjectsPage() {
                             onClick={() => openProjectDetail(proj)}
                             className="text-sm font-bold text-slate-900 hover:text-blue-700 line-clamp-1 cursor-pointer"
                           >
-                            {proj.title}
+                            {stripRichText(proj.title)}
                           </h3>
                           <p className="text-xs text-slate-600 mt-1.5 line-clamp-2 leading-relaxed">
-                            {proj.description}
+                            {stripRichText(proj.challenge || proj.description)}
                           </p>
 
                           {proj.techStack?.length > 0 && (
@@ -792,9 +852,14 @@ export default function ProjectsPage() {
                                   key={idx}
                                   className="px-2 py-0.5 rounded-md bg-sky-50 text-blue-700 text-[10px] font-medium"
                                 >
-                                  {tech}
+                                  {stripRichText(tech)}
                                 </span>
                               ))}
+                              {proj.techStack.length > 3 && (
+                                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                                  +{proj.techStack.length - 3} more
+                                </span>
+                              )}
                             </div>
                           )}
                         </div>
@@ -875,10 +940,10 @@ export default function ProjectsPage() {
 
       {/* ==================== FULL PROJECT DETAIL MODAL (GALLERY + FULL INFO) ==================== */}
       {viewingProject && (
-        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-start sm:items-center justify-center p-2.5 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl border border-blue-100 my-3 sm:my-6">
-            {/* Modal Top Header */}
-            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-blue-100 bg-gradient-to-r from-[#EBF4FF] to-[#EEF0FF] flex items-center justify-between gap-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-blue-100">
+            {/* Sticky Modal Top Header */}
+            <div className="shrink-0 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-blue-100 bg-gradient-to-r from-[#EBF4FF] to-[#EEF0FF] flex items-center justify-between gap-4">
               <div className="flex items-center gap-2 min-w-0 flex-wrap">
                 <span className="px-2.5 py-1 rounded-lg bg-white text-blue-700 border border-blue-200 text-xs font-bold shrink-0">
                   {viewingProject.category?.name || 'Project'}
@@ -898,7 +963,7 @@ export default function ProjectsPage() {
               </button>
             </div>
 
-            <div className="p-4 sm:p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+            <div className="p-4 sm:p-6 space-y-5 overflow-y-auto flex-1">
               {/* Interactive Multi-Image Gallery */}
               {(() => {
                 const imgs = viewingProject.images || [];
@@ -909,7 +974,7 @@ export default function ProjectsPage() {
                       {activeImg && (
                         <img
                           src={resolveAssetUrl(activeImg)}
-                          alt={viewingProject.title}
+                          alt={stripRichText(viewingProject.title)}
                           className="w-full h-full object-contain bg-slate-950/5"
                         />
                       )}
@@ -966,14 +1031,89 @@ export default function ProjectsPage() {
                 );
               })()}
 
-              {/* Full Title & Uncut Description */}
-              <div>
-                <h2 className="text-xl font-extrabold text-slate-900">
-                  {viewingProject.title}
-                </h2>
-                <p className="text-sm text-slate-600 mt-2.5 leading-relaxed whitespace-pre-line">
-                  {viewingProject.description}
-                </p>
+              {/* Full Case Study Info */}
+              <div className="space-y-4">
+                <div>
+                  <h2
+                    className="text-xl font-extrabold text-slate-900"
+                    dangerouslySetInnerHTML={{
+                      __html: formatRichHtml(viewingProject.title, { multiline: false }),
+                    }}
+                  />
+                  {viewingProject.highlights?.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {viewingProject.highlights.map((tag, hIdx) => (
+                        <span
+                          key={hIdx}
+                          className="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-100 text-xs font-semibold"
+                          dangerouslySetInnerHTML={{
+                            __html: formatRichHtml(tag, { multiline: false }),
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {(viewingProject.challenge || viewingProject.description) && (
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                      {viewingProject.challenge ? 'Challenge' : 'Overview'}
+                    </div>
+                    <p
+                      className="text-sm text-slate-700 leading-relaxed whitespace-pre-line"
+                      dangerouslySetInnerHTML={{
+                        __html: formatRichHtml(
+                          viewingProject.challenge || viewingProject.description
+                        ),
+                      }}
+                    />
+                  </div>
+                )}
+
+                {viewingProject.solution && (
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">
+                      Solution
+                    </div>
+                    <p
+                      className="text-sm text-slate-700 leading-relaxed whitespace-pre-line"
+                      dangerouslySetInnerHTML={{
+                        __html: formatRichHtml(viewingProject.solution),
+                      }}
+                    />
+                  </div>
+                )}
+
+                {viewingProject.results?.length > 0 && (
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Results
+                    </div>
+                    <ul className="space-y-1 text-sm text-slate-700 list-disc pl-5">
+                      {viewingProject.results.map((resLine, rIdx) => (
+                        <li
+                          key={rIdx}
+                          dangerouslySetInnerHTML={{
+                            __html: formatRichHtml(resLine, { multiline: false }),
+                          }}
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {viewingProject.clientQuote && (
+                  <div className="bg-slate-50 border-l-4 border-emerald-500 rounded-r-xl p-3.5 text-sm italic text-slate-700">
+                    &ldquo;
+                    <span
+                      dangerouslySetInnerHTML={{
+                        __html: formatRichHtml(viewingProject.clientQuote, { multiline: false }),
+                      }}
+                    />
+                    &rdquo;
+                  </div>
+                )}
               </div>
 
               {/* Complete Tech Stack */}
@@ -987,9 +1127,10 @@ export default function ProjectsPage() {
                       <span
                         key={idx}
                         className="px-3 py-1 rounded-full bg-sky-50 text-blue-700 border border-sky-100 text-xs font-semibold"
-                      >
-                        {tech}
-                      </span>
+                        dangerouslySetInnerHTML={{
+                          __html: formatRichHtml(tech, { multiline: false }),
+                        }}
+                      />
                     ))}
                   </div>
                 </div>
@@ -1049,65 +1190,68 @@ export default function ProjectsPage() {
 
       {/* ==================== CATEGORY MODAL ==================== */}
       {showCatModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-blue-100 my-6">
-            <div className="flex items-center justify-between mb-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-blue-100">
+            <div className="shrink-0 px-5 sm:px-6 py-4 border-b border-blue-100 bg-gradient-to-r from-[#EBF4FF] to-[#EEF0FF] flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900">
                 {editingCat ? 'Edit Category' : 'Create Category'}
               </h2>
               <button
                 type="button"
                 onClick={() => setShowCatModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white/80 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveCategory} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Category Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={catForm.name}
-                  onChange={(e) => setCatForm({ ...catForm, name: e.target.value })}
-                  placeholder="e.g., MERN Stack, WordPress, Shopify"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Description
-                </label>
-                <textarea
-                  rows={2}
-                  value={catForm.description}
-                  onChange={(e) => setCatForm({ ...catForm, description: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Theme Accent Color
-                </label>
-                <div className="flex items-center gap-3">
+            <form onSubmit={handleSaveCategory} className="flex flex-col flex-1 min-h-0">
+              <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Category Name *
+                  </label>
                   <input
-                    type="color"
-                    value={catForm.accentColor}
-                    onChange={(e) => setCatForm({ ...catForm, accentColor: e.target.value })}
-                    className="w-9 h-9 rounded cursor-pointer border border-slate-200"
+                    type="text"
+                    required
+                    value={catForm.name}
+                    onChange={(e) => setCatForm({ ...catForm, name: e.target.value })}
+                    placeholder="e.g., MERN Stack, WordPress, Shopify"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-500"
                   />
-                  <span className="text-xs font-mono text-slate-600">{catForm.accentColor}</span>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Description
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={catForm.description}
+                    onChange={(e) => setCatForm({ ...catForm, description: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Theme Accent Color
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="color"
+                      value={catForm.accentColor}
+                      onChange={(e) => setCatForm({ ...catForm, accentColor: e.target.value })}
+                      className="w-9 h-9 rounded cursor-pointer border border-slate-200"
+                    />
+                    <span className="text-xs font-mono text-slate-600">{catForm.accentColor}</span>
+                  </div>
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+
+              <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowCatModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1125,36 +1269,51 @@ export default function ProjectsPage() {
 
       {/* ==================== ADD / EDIT PROJECT MODAL ==================== */}
       {showProjectModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-4 sm:p-6 shadow-xl border border-blue-100 my-4 sm:my-8">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-bold text-slate-900">
-                {editingProject ? 'Edit Project' : 'Add New Project'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowProjectModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveProject} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <RichTextProvider>
+          <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+            <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-blue-100">
+              {/* Fixed Sticky Header (Never clips at top) */}
+              <div className="shrink-0 px-5 sm:px-6 py-4 border-b border-blue-100 bg-gradient-to-r from-[#EBF4FF] to-[#EEF0FF] flex items-center justify-between">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Project Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={projectForm.title}
-                    onChange={(e) => setProjectForm({ ...projectForm, title: e.target.value })}
-                    placeholder="e.g., FinFlow Billing SaaS"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-500"
-                  />
+                  <h2 className="text-base font-bold text-slate-900">
+                    {editingProject ? 'Edit Project' : 'Add New Project'}
+                  </h2>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    Select any word (or click a box) and use the toolbar below to style Font, Size, Color &amp; Bold.
+                  </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setShowProjectModal(false)}
+                  className="p-1.5 rounded-lg bg-white/80 hover:bg-white text-slate-600 cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Sticky Rich Text Formatting Toolbar inside Modal */}
+              <RichTextToolbar
+                compact
+                className="rounded-none border-x-0 border-t-0 border-b border-blue-100 shrink-0 px-5 sm:px-6"
+              />
+
+              <form onSubmit={handleSaveProject} className="flex flex-col flex-1 min-h-0">
+                {/* Independently Scrollable Form Body */}
+                <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Project Name *
+                    </label>
+                    <RichTextField
+                      value={projectForm.title}
+                      onChange={(val) => setProjectForm({ ...projectForm, title: val })}
+                      label="Project Name"
+                      placeholder="e.g., FinFlow Billing SaaS"
+                      defaultBold
+                      className="text-sm py-2"
+                    />
+                  </div>
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
@@ -1205,35 +1364,94 @@ export default function ProjectsPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Description *
+                  Highlight Badges / Tags (Comma separated)
                 </label>
-                <textarea
-                  rows={3}
-                  required
-                  value={projectForm.description}
-                  onChange={(e) =>
-                    setProjectForm({ ...projectForm, description: e.target.value })
-                  }
-                  placeholder="Key features, architecture, and business outcome..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-500"
+                <RichCommaField
+                  value={projectForm.highlights}
+                  onChange={(val) => setProjectForm({ ...projectForm, highlights: val })}
+                  label="Highlight Badges"
+                  placeholder="e.g., E-commerce, Shark Tank India, 50,000+ Customers"
+                  className="text-sm py-2"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Tech Stack (Comma separated)
+                    Challenge *
                   </label>
-                  <input
-                    type="text"
-                    value={projectForm.techStack}
-                    onChange={(e) =>
-                      setProjectForm({ ...projectForm, techStack: e.target.value })
-                    }
-                    placeholder="MongoDB, Express, React, Node.js"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                  <RichTextField
+                    value={projectForm.challenge}
+                    onChange={(val) => setProjectForm({ ...projectForm, challenge: val })}
+                    label="Challenge"
+                    placeholder="Client problem or business requirement..."
+                    multiline
+                    minHeightClass="min-h-[84px]"
+                    className="text-sm py-2"
                   />
                 </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Solution
+                  </label>
+                  <RichTextField
+                    value={projectForm.solution}
+                    onChange={(val) => setProjectForm({ ...projectForm, solution: val })}
+                    label="Solution"
+                    placeholder="Architecture, key features & approach built..."
+                    multiline
+                    minHeightClass="min-h-[84px]"
+                    className="text-sm py-2"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Results / Key Outcomes
+                </label>
+                <RichBulletListField
+                  items={projectForm.results}
+                  onChange={(items) => setProjectForm({ ...projectForm, results: items })}
+                  labelPrefix="Result"
+                  placeholder="Type outcome bullet and press Enter..."
+                  addButtonLabel="Add Result Bullet"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Client Testimonial Quote (Optional 5★ highlight box)
+                </label>
+                <RichTextField
+                  value={projectForm.clientQuote}
+                  onChange={(val) => setProjectForm({ ...projectForm, clientQuote: val })}
+                  label="Client Quote"
+                  placeholder="Optional short client feedback quote shown at bottom of case study..."
+                  className="text-sm py-2"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Technologies Used (Press Enter or Add)
+                  </label>
+                  <span className="text-[11px] font-semibold text-blue-700">
+                    {(Array.isArray(projectForm.techStack) ? projectForm.techStack : []).length} added
+                  </span>
+                </div>
+                <RichTagListField
+                  items={projectForm.techStack}
+                  onChange={(items) => setProjectForm({ ...projectForm, techStack: items })}
+                  draft={techStackDraft}
+                  onDraftChange={setTechStackDraft}
+                  label="Tech Stack"
+                  placeholder="e.g., AWS (EC2, S3) — press Enter or paste comma-separated list"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     YouTube Demo Link
@@ -1248,9 +1466,6 @@ export default function ProjectsPage() {
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Live Link
@@ -1369,18 +1584,21 @@ export default function ProjectsPage() {
                 </label>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              </div>
+
+              {/* Sticky Footer Actions */}
+              <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowProjectModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer shadow-xs"
                 >
                   {submitting
                     ? 'Uploading & Saving...'
@@ -1392,6 +1610,7 @@ export default function ProjectsPage() {
             </form>
           </div>
         </div>
+        </RichTextProvider>
       )}
     </div>
   );

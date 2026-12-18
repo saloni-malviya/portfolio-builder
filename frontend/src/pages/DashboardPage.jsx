@@ -142,7 +142,7 @@ export default function DashboardPage() {
           <div>
             <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Categories</div>
             <div className="text-3xl font-extrabold text-slate-900 mt-1.5">{categories.length}</div>
-            <div className="text-xs text-blue-600 font-semibold mt-1">Active service domains</div>
+            <div className="text-xs text-blue-600 font-semibold mt-1"></div>
           </div>
           <div className="w-11 h-11 rounded-xl bg-sky-50 text-blue-600 border border-sky-100 flex items-center justify-center">
             <Layers className="w-5 h-5" />
@@ -153,7 +153,7 @@ export default function DashboardPage() {
           <div>
             <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Total Projects</div>
             <div className="text-3xl font-extrabold text-slate-900 mt-1.5">{projects.length}</div>
-            <div className="text-xs text-indigo-600 font-semibold mt-1">Ready for portfolios</div>
+            <div className="text-xs text-indigo-600 font-semibold mt-1"></div>
           </div>
           <div className="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center">
             <FolderKanban className="w-5 h-5" />
@@ -164,7 +164,7 @@ export default function DashboardPage() {
           <div>
             <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Saved Portfolios</div>
             <div className="text-3xl font-extrabold text-slate-900 mt-1.5">{portfolios.length}</div>
-            <div className="text-xs text-emerald-600 font-semibold mt-1">PDFs &amp; shared links</div>
+            <div className="text-xs text-emerald-600 font-semibold mt-1"></div>
           </div>
           <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center">
             <FileCheck2 className="w-5 h-5" />

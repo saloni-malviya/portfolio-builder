@@ -1,4 +1,5 @@
 const { body, param } = require('express-validator');
+const { stripRichText } = require('../utils/richText');
 
 const categoryRules = [
   body('name')
@@ -40,22 +41,69 @@ const categoryUpdateRules = [
 const projectCreateRules = [
   body('title')
     .trim()
-    .notEmpty()
-    .withMessage('Project title is required')
-    .isLength({ min: 2, max: 120 })
-    .withMessage('Project title must be between 2 and 120 characters'),
+    .isLength({ max: 2000 })
+    .withMessage('Project title is too long')
+    .custom((val) => {
+      const len = stripRichText(val).length;
+      if (len < 2 || len > 120) {
+        throw new Error('Project title must be between 2 and 120 characters');
+      }
+      return true;
+    }),
   body('category')
     .trim()
     .notEmpty()
     .withMessage('Category is required')
     .isMongoId()
     .withMessage('Please select a valid category'),
-  body('description')
+  body('challenge')
+    .optional({ values: 'falsy' })
     .trim()
-    .notEmpty()
-    .withMessage('Project description is required')
-    .isLength({ min: 10, max: 1500 })
-    .withMessage('Description must be between 10 and 1500 characters'),
+    .isLength({ max: 15000 })
+    .withMessage('Challenge exceeds allowed size')
+    .custom((val) => {
+      if (stripRichText(val).length > 1500) {
+        throw new Error('Challenge cannot exceed 1500 characters');
+      }
+      return true;
+    }),
+  body('solution')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 15000 })
+    .withMessage('Solution exceeds allowed size')
+    .custom((val) => {
+      if (stripRichText(val).length > 1500) {
+        throw new Error('Solution cannot exceed 1500 characters');
+      }
+      return true;
+    }),
+  body('clientQuote')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 5000 })
+    .withMessage('Client quote exceeds allowed size')
+    .custom((val) => {
+      if (stripRichText(val).length > 500) {
+        throw new Error('Client quote cannot exceed 500 characters');
+      }
+      return true;
+    }),
+  body('description')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 20000 })
+    .withMessage('Description exceeds allowed size'),
+  body('challenge').custom((val, { req }) => {
+    const hasDetails =
+      stripRichText(val).length >= 5 ||
+      stripRichText(req.body.solution).length >= 5 ||
+      stripRichText(req.body.description).length >= 5;
+    if (!hasDetails) {
+      throw new Error('Please enter Challenge & Solution (or project description)');
+    }
+    return true;
+  }),
   body('youtubeLink')
     .optional({ values: 'falsy' })
     .trim()
@@ -77,18 +125,58 @@ const projectUpdateRules = [
   body('title')
     .optional()
     .trim()
-    .isLength({ min: 2, max: 120 })
-    .withMessage('Project title must be between 2 and 120 characters'),
+    .isLength({ max: 2000 })
+    .withMessage('Project title is too long')
+    .custom((val) => {
+      const len = stripRichText(val).length;
+      if (len < 2 || len > 120) {
+        throw new Error('Project title must be between 2 and 120 characters');
+      }
+      return true;
+    }),
   body('category')
     .optional()
     .trim()
     .isMongoId()
     .withMessage('Please select a valid category'),
-  body('description')
-    .optional()
+  body('challenge')
+    .optional({ values: 'falsy' })
     .trim()
-    .isLength({ min: 10, max: 1500 })
-    .withMessage('Description must be between 10 and 1500 characters'),
+    .isLength({ max: 15000 })
+    .withMessage('Challenge exceeds allowed size')
+    .custom((val) => {
+      if (stripRichText(val).length > 1500) {
+        throw new Error('Challenge cannot exceed 1500 characters');
+      }
+      return true;
+    }),
+  body('solution')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 15000 })
+    .withMessage('Solution exceeds allowed size')
+    .custom((val) => {
+      if (stripRichText(val).length > 1500) {
+        throw new Error('Solution cannot exceed 1500 characters');
+      }
+      return true;
+    }),
+  body('clientQuote')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 5000 })
+    .withMessage('Client quote exceeds allowed size')
+    .custom((val) => {
+      if (stripRichText(val).length > 500) {
+        throw new Error('Client quote cannot exceed 500 characters');
+      }
+      return true;
+    }),
+  body('description')
+    .optional({ values: 'falsy' })
+    .trim()
+    .isLength({ max: 20000 })
+    .withMessage('Description exceeds allowed size'),
   body('youtubeLink')
     .optional({ values: 'falsy' })
     .trim()
@@ -118,11 +206,11 @@ const templateRules = [
   body('aboutTitle')
     .trim()
     .notEmpty()
-    .withMessage('About section heading is required'),
+    .withMessage('Executive Summary heading is required'),
   body('aboutDescription')
     .trim()
     .notEmpty()
-    .withMessage('About description is required'),
+    .withMessage('Executive Summary description is required'),
   body('page3Heading')
     .trim()
     .notEmpty()
