@@ -57,6 +57,12 @@ const buildFallbackHtml = (portfolio) => {
         return `<section class="page"><div>${isFirst ? `<h2 class="sec-h">${formatRichHtml(t.page3Heading || 'Featured Projects')}</h2>` : ''}<p style="color:#64748b;font-size:${sz(14)};">No projects selected.</p></div>${isFirst ? footer(pNum) : ''}</section>`;
       }
       const imgs = (proj.images || []).slice(0, 3);
+      const defaultImgH = imgs.length >= 3 ? 130 : imgs.length === 2 ? 145 : 165;
+      const rawImgH = Number(proj.imageHeight);
+      const imgHeight = Number.isFinite(rawImgH) && rawImgH > 0
+        ? Math.max(90, Math.min(250, Math.round(rawImgH)))
+        : defaultImgH;
+      const imgFit = proj.imageFit === 'cover' ? 'cover' : 'contain';
       const challenge = proj.challenge || proj.description || '';
       const highlights = proj.highlights && proj.highlights.filter(hasText).length > 0 ? proj.highlights.filter(hasText) : [categoryName];
       const techStack = (proj.techStack || []).filter(hasText);
@@ -77,19 +83,43 @@ const buildFallbackHtml = (portfolio) => {
           .join('')}</div>`;
       })();
 
+      const safeLiveUrl =
+        proj.liveLink && /^https?:\/\//i.test(String(proj.liveLink).trim())
+          ? String(proj.liveLink).trim()
+          : '';
+      const sideLinksHtml =
+        proj.githubLink || proj.youtubeLink
+          ? `<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">${
+              proj.githubLink
+                ? `<a href="${escapeHtml(proj.githubLink)}" target="_blank" rel="noreferrer" style="background:#f1f5f9;color:#334155;font-size:${sz(11)};font-weight:600;padding:2px 8px;border-radius:4px;text-decoration:none;">GitHub</a>`
+                : ''
+            }${
+              proj.youtubeLink
+                ? `<a href="${escapeHtml(proj.youtubeLink)}" target="_blank" rel="noreferrer" style="background:#fef2f2;color:#dc2626;font-size:${sz(11)};font-weight:600;padding:2px 8px;border-radius:4px;text-decoration:none;">Demo</a>`
+                : ''
+            }</div>`
+          : '';
+
       return `
       <section class="page">
         <div>
           ${isFirst ? `<h2 class="sec-h">${formatRichHtml(t.page3Heading || 'Featured Projects')}</h2>` : ''}
           <div class="case-card">
-            ${imgs.length > 0 ? `<div class="img-grid cols-${imgs.length}">${imgs.map((src) => `<img src="${escapeHtml(resolveAssetUrl(src))}" />`).join('')}</div>` : ''}
-            <h3 style="color:${accent};font-size:${sz(20)};margin:8px 0 6px;">${formatRichHtml(proj.title)}</h3>
+            ${imgs.length > 0 ? `<div class="img-grid cols-${imgs.length}" style="height:${imgHeight}px;${imgFit === 'contain' ? 'background:#f8fafc;padding:4px;border:1px solid #e2e8f0;border-radius:8px;' : ''}">${imgs.map((src) => `<img src="${escapeHtml(resolveAssetUrl(src))}" style="object-fit:${imgFit};" />`).join('')}</div>` : ''}
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:8px 0 6px;">
+              <h3 style="color:${accent};font-size:${sz(20)};margin:0;">${
+                safeLiveUrl
+                  ? `<a class="case-title-link" href="${escapeHtml(safeLiveUrl)}" target="_blank" rel="noreferrer">${formatRichHtml(proj.title)}</a>`
+                  : formatRichHtml(proj.title)
+              }</h3>
+              ${sideLinksHtml}
+            </div>
             <div class="tags">${highlights.slice(0, 4).map((h) => `<span class="tag">${formatRichHtml(h)}</span>`).join('')}</div>
             ${hasText(challenge) ? `<h4 class="sub-h">Challenge</h4><p class="body-p">${formatRichHtml(challenge)}</p>` : ''}
             ${hasText(proj.solution) ? `<h4 class="sub-h">Solution</h4><p class="body-p">${formatRichHtml(proj.solution)}</p>` : ''}
             ${techGridHtml}
             ${results.length > 0 ? `<h4 class="sub-h">Results</h4><ul class="bullets">${results.slice(0, 6).map((r) => `<li>${formatRichHtml(r)}</li>`).join('')}</ul>` : ''}
-            ${hasText(proj.clientQuote) ? `<div class="quote-box"><div style="color:#f59e0b;">★★★★★</div><p>"${formatRichHtml(proj.clientQuote)}"</p></div>` : ''}
+            ${hasText(proj.clientQuote) ? `<div class="quote-box"><div style="color:#f59e0b;">★★★★★</div><p>${formatRichHtml(proj.clientQuote)}</p></div>` : ''}
           </div>
         </div>
         ${isFirst ? footer(pNum) : ''}
@@ -147,11 +177,13 @@ const buildFallbackHtml = (portfolio) => {
     .srv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
     .srv-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; }
     .case-card { border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px; }
-    .img-grid { display: grid; gap: 6px; height: 130px; margin-bottom: 10px; }
+    .case-title-link { color: inherit; text-decoration: none; }
+    .case-title-link:hover { text-decoration: underline; opacity: 0.85; }
+    .img-grid { display: grid; grid-template-rows: minmax(0, 1fr); gap: 6px; height: 155px; margin-bottom: 10px; overflow: hidden; }
     .img-grid.cols-1 { grid-template-columns: 1fr; }
     .img-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
     .img-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
-    .img-grid img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+    .img-grid img { width: 100%; height: 100%; min-height: 0; min-width: 0; object-fit: contain; border-radius: 6px; }
     .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
     .tag { background: #e0f2fe; color: ${accent}; font-size: ${sz(12)}; font-weight: 700; padding: 4px 10px; border-radius: 6px; }
     .sub-h { font-size: ${sz(15)}; font-weight: 700; margin: 10px 0 4px; }

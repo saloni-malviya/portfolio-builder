@@ -249,6 +249,8 @@ export default function GeneratorPage() {
         clientQuote: proj.clientQuote || '',
         description: proj.description || '',
         techStack: proj.techStack || [],
+        imageHeight: proj.imageHeight ?? null,
+        imageFit: proj.imageFit === 'cover' ? 'cover' : 'contain',
       })),
       templateData,
     };

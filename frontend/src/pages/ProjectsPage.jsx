@@ -1105,13 +1105,13 @@ export default function ProjectsPage() {
 
                 {viewingProject.clientQuote && (
                   <div className="bg-slate-50 border-l-4 border-emerald-500 rounded-r-xl p-3.5 text-sm italic text-slate-700">
-                    &ldquo;
+                  
                     <span
                       dangerouslySetInnerHTML={{
                         __html: formatRichHtml(viewingProject.clientQuote, { multiline: false }),
                       }}
                     />
-                    &rdquo;
+                    
                   </div>
                 )}
               </div>
