@@ -21,6 +21,12 @@ import ResponsiveA4Preview from '../components/ResponsiveA4Preview';
 import TemplateEditorSidebar from '../components/TemplateEditorSidebar';
 import { RichTextProvider, RichTextToolbar } from '../components/RichTextEditor';
 import { getPublicShareUrl } from '../utils/url';
+import {
+  validateEmailAddress,
+  validatePhoneNumber,
+  validateProjectTitle,
+  validateReadableText,
+} from '../utils/validation';
 
 export default function GeneratorPage() {
   const { id: portfolioId } = useParams();
@@ -233,8 +239,24 @@ export default function GeneratorPage() {
       return null;
     }
 
+    const finalPortfolioTitle = portfolioTitle.trim() || `${currentCategoryName} Portfolio`;
+    const validationError =
+      validateProjectTitle(finalPortfolioTitle, 'Portfolio title', 140) ||
+      validateReadableText(templateData?.companyName, 'Company name', { required: true, minLen: 2, maxLen: 200 }) ||
+      validateReadableText(templateData?.coverTitle, 'Cover heading', { required: true, minLen: 2, maxLen: 200 }) ||
+      validateReadableText(templateData?.aboutTitle, 'Executive Summary heading', { required: true, minLen: 2, maxLen: 200 }) ||
+      validateReadableText(templateData?.page3Heading, 'Projects section heading', { required: true, minLen: 2, maxLen: 200 }) ||
+      validateReadableText(templateData?.countLabel, 'Project count label', { required: true, minLen: 2, maxLen: 120 }) ||
+      validateEmailAddress(templateData?.companyEmail, 'Company email') ||
+      validatePhoneNumber(templateData?.companyPhone, 'Company phone');
+
+    if (validationError) {
+      toast.error(validationError);
+      return null;
+    }
+
     const payload = {
-      portfolioTitle: portfolioTitle.trim() || `${currentCategoryName} Portfolio`,
+      portfolioTitle: finalPortfolioTitle,
       categoryId: selectedCategoryId,
       displayCountText: displayCountText.trim() || `${totalProjectsInCategory}+`,
       featuredLimit,
@@ -419,7 +441,7 @@ export default function GeneratorPage() {
           >
             <div className="order-2 lg:order-1 lg:h-full min-h-0 flex flex-col">
               {editMode && (
-                <div className="no-print shrink-0 mb-2.5">
+                <div className="no-print shrink-0 mb-2.5 relative z-30">
                   <RichTextToolbar
                     compact
                     placeholderText="Click any heading, text, or highlight 1 word directly below to change Font (Tahoma default), Size (A-/A+), Color & Bold"
