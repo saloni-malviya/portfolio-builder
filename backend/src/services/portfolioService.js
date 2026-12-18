@@ -18,7 +18,12 @@ const generateShareId = (categoryName = 'portfolio') => {
 const makeProjectSnapshot = (project) => ({
   projectId: project._id,
   title: project.title,
-  description: project.description,
+  highlights: project.highlights || [],
+  challenge: project.challenge || '',
+  solution: project.solution || '',
+  results: project.results || [],
+  clientQuote: project.clientQuote || '',
+  description: project.description || '',
   techStack: project.techStack || [],
   images: (project.images || []).map((img) => img.url || img),
   youtubeLink: project.youtubeLink || '',
@@ -58,17 +63,11 @@ const preparePortfolioDraft = async (categoryId, limit = 5) => {
     featuredLimit: safeLimit,
     recommendedProjects,
     allCategoryProjects,
-    templateData: {
-      ...templateObj,
-      accentColor: category.accentColor || templateObj.accentColor,
-      coverTitle: `${category.name} Engineering & Project Portfolio`,
-      page3Heading: `Top ${category.name} Case Studies`,
-      countLabel: `${category.name} Projects Delivered`,
-    },
+    templateData: templateObj,
   };
 };
 
-const getOrderedSnapshots = async (categoryId, selectedProjectIds) => {
+const getOrderedSnapshots = async (categoryId, selectedProjectIds, projectOverrides = []) => {
   const projects = await Project.find({
     _id: { $in: selectedProjectIds },
     category: categoryId,
@@ -79,11 +78,33 @@ const getOrderedSnapshots = async (categoryId, selectedProjectIds) => {
     throw new AppError('Selected projects do not belong to this category', 400);
   }
 
+  const overrideMap = new Map(
+    (Array.isArray(projectOverrides) ? projectOverrides : []).map((item) => [
+      String(item.projectId || item._id),
+      item,
+    ])
+  );
+
   const map = new Map(projects.map((p) => [String(p._id), p]));
   return selectedProjectIds
     .map((id) => map.get(String(id)))
     .filter(Boolean)
-    .map(makeProjectSnapshot);
+    .map((proj) => {
+      const snapshot = makeProjectSnapshot(proj);
+      const override = overrideMap.get(String(proj._id));
+      if (!override) return snapshot;
+      return {
+        ...snapshot,
+        title: override.title !== undefined ? override.title : snapshot.title,
+        highlights: Array.isArray(override.highlights) ? override.highlights : snapshot.highlights,
+        challenge: override.challenge !== undefined ? override.challenge : snapshot.challenge,
+        solution: override.solution !== undefined ? override.solution : snapshot.solution,
+        results: Array.isArray(override.results) ? override.results : snapshot.results,
+        clientQuote: override.clientQuote !== undefined ? override.clientQuote : snapshot.clientQuote,
+        description: override.description !== undefined ? override.description : snapshot.description,
+        techStack: Array.isArray(override.techStack) ? override.techStack : snapshot.techStack,
+      };
+    });
 };
 
 const createPortfolio = async (data) => {
@@ -96,7 +117,11 @@ const createPortfolio = async (data) => {
     category: data.categoryId,
     isDeleted: { $ne: true },
   });
-  const selectedProjects = await getOrderedSnapshots(data.categoryId, data.selectedProjectIds);
+  const selectedProjects = await getOrderedSnapshots(
+    data.categoryId,
+    data.selectedProjectIds,
+    data.selectedProjects
+  );
 
   return Portfolio.create({
     portfolioTitle: data.portfolioTitle,
@@ -180,7 +205,11 @@ const updatePortfolio = async (id, data) => {
   });
 
   if (data.selectedProjectIds) {
-    portfolio.selectedProjects = await getOrderedSnapshots(categoryId, data.selectedProjectIds);
+    portfolio.selectedProjects = await getOrderedSnapshots(
+      categoryId,
+      data.selectedProjectIds,
+      data.selectedProjects
+    );
   }
 
   await portfolio.save();

@@ -3,6 +3,7 @@ const puppeteer = require('puppeteer-core');
 const env = require('../config/env');
 const portfolioService = require('./portfolioService');
 const AppError = require('../utils/AppError');
+const { escapeHtml, formatRichHtml, stripRichText } = require('../utils/richText');
 
 const BROWSER_PATHS = [
   env.chromeExecutablePath,
@@ -15,14 +16,7 @@ const BROWSER_PATHS = [
 ].filter(Boolean);
 
 const findBrowser = () => BROWSER_PATHS.find((p) => fs.existsSync(p)) || null;
-
-const escapeHtml = (value = '') =>
-  String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+const hasText = (val = '') => stripRichText(val).length > 0;
 
 const resolveAssetUrl = (url = '') => {
   if (!url) return '';
@@ -30,182 +24,280 @@ const resolveAssetUrl = (url = '') => {
   return `http://127.0.0.1:${env.port}${url.startsWith('/') ? url : `/${url}`}`;
 };
 
-const chunkProjects = (projects = []) => {
-  if (projects.length === 0) return [[]];
-  const pages = [projects.slice(0, 3)];
-  for (let i = 3; i < projects.length; i += 3) {
-    pages.push(projects.slice(i, i + 3));
-  }
-  return pages;
-};
-
 const buildFallbackHtml = (portfolio) => {
-  const t = portfolio.templateData;
-  const accent = t.accentColor || '#4F46E5';
-  const projectPages = chunkProjects(portfolio.selectedProjects || []);
-  const totalPages = 2 + projectPages.length;
+  const t = portfolio.templateData || {};
+  const accent = t.accentColor || '#0066CC';
+  const fontScale = Number(t.fontScale) || 100;
+  const sz = (px) => `${((px * fontScale) / 100).toFixed(2)}px`;
+  const footerLabel = t.portfolioFooterLabel || 'Web Development Portfolio';
+  const categoryName = portfolio.categoryNameSnapshot || 'Web Development';
+  const projects = (portfolio.selectedProjects || []).length > 0 ? portfolio.selectedProjects : [null];
+  const testimonials = t.testimonials || [];
+  const testimonialPages = [];
+  if (testimonials.length > 0) {
+    testimonialPages.push(testimonials.slice(0, 4));
+    for (let i = 4; i < testimonials.length; i += 4) testimonialPages.push(testimonials.slice(i, i + 4));
+  } else {
+    testimonialPages.push([]);
+  }
 
-  const projectPageHtml = projectPages
-    .map((pageProjects, pageIdx) => {
-      const isFirst = pageIdx === 0;
-      const isLast = pageIdx === projectPages.length - 1;
-      const startNum = pageIdx === 0 ? 1 : 4 + (pageIdx - 1) * 3;
+  let pageNum = 4;
+  const footer = (num) => `
+    <div class="footer">
+      <span>${escapeHtml(stripRichText(t.companyName))} | ${formatRichHtml(footerLabel)}</span>
+      <span>Page ${num}</span>
+    </div>`;
 
-      const cards = pageProjects
-        .map((proj, idx) => {
-          const thumb = (proj.images && proj.images[0]) || '';
-          return `
-          <div class="project-card">
-            <img class="proj-thumb" src="${escapeHtml(resolveAssetUrl(thumb))}" alt="${escapeHtml(proj.title)}" />
-            <div class="proj-body">
-              <div class="proj-meta">Project ${String(startNum + idx).padStart(2, '0')} · ${escapeHtml(portfolio.categoryNameSnapshot)}</div>
-              <h3>${escapeHtml(proj.title)}</h3>
-              <p>${escapeHtml(proj.description)}</p>
-              <div class="proj-foot">
-                <div class="tags">${(proj.techStack || []).slice(0, 4).map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div>
-                <div style="display:flex;gap:10px;align-items:center;">
-                  ${proj.liveLink ? `<a class="yt-link" style="color:#4F46E5;" href="${escapeHtml(proj.liveLink)}">Live Link</a>` : ''}
-                  ${proj.githubLink ? `<a class="yt-link" style="color:#334155;" href="${escapeHtml(proj.githubLink)}">GitHub</a>` : ''}
-                  ${proj.youtubeLink ? `<a class="yt-link" href="${escapeHtml(proj.youtubeLink)}">▶ Watch Demo</a>` : ''}
-                </div>
-              </div>
-            </div>
-          </div>`;
-        })
-        .join('');
+  const projectPagesHtml = projects
+    .map((proj, idx) => {
+      pageNum += 1;
+      const pNum = pageNum;
+      const isFirst = idx === 0;
+      if (!proj) {
+        return `<section class="page"><div>${isFirst ? `<h2 class="sec-h">${formatRichHtml(t.page3Heading || 'Featured Projects')}</h2>` : ''}<p style="color:#64748b;font-size:${sz(14)};">No projects selected.</p></div>${isFirst ? footer(pNum) : ''}</section>`;
+      }
+      const imgs = (proj.images || []).slice(0, 3);
+      const challenge = proj.challenge || proj.description || '';
+      const highlights = proj.highlights && proj.highlights.filter(hasText).length > 0 ? proj.highlights.filter(hasText) : [categoryName];
+      const techStack = (proj.techStack || []).filter(hasText);
+      const results = (proj.results || []).filter(hasText);
+      const techGridHtml = (() => {
+        const count = techStack.length;
+        if (count === 0) return '';
+        const gridStyle =
+          count > 12
+            ? 'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;'
+            : `display:grid;grid-template-columns:repeat(${count < 4 ? count : 4},1fr);gap:${count > 8 ? '6px' : '8px'};margin-top:8px;`;
+        const cellStyle =
+          count > 12
+            ? `background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:4px 10px;text-align:center;font-size:${sz(11)};line-height:1.25;`
+            : `background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:${count > 8 ? '6px' : '8px'} 8px;text-align:center;font-size:${sz(count > 8 ? 11.5 : 12)};line-height:1.25;display:flex;align-items:center;justify-content:center;`;
+        return `<h4 class="sub-h">Technologies Used</h4><div style="${gridStyle}">${techStack
+          .map((tech) => `<div style="${cellStyle}">${formatRichHtml(tech)}</div>`)
+          .join('')}</div>`;
+      })();
 
       return `
       <section class="page">
         <div>
-          ${
-            isFirst
-              ? `<div class="count-banner">
-                   <div>
-                     <div style="font-size:11px;opacity:0.85;text-transform:uppercase;font-weight:700;">${escapeHtml(portfolio.categoryNameSnapshot)} Track Record</div>
-                     <div style="font-size:18px;font-weight:700;margin-top:2px;">${escapeHtml(t.countLabel)}</div>
-                   </div>
-                   <div class="count-num">${escapeHtml(portfolio.displayCountText)}</div>
-                 </div>
-                 <h2 class="section-title" style="font-size:21px;margin-bottom:4px;">${escapeHtml(t.page3Heading)}</h2>
-                 <p class="about-text" style="margin-bottom:14px;">${escapeHtml(t.page3Subheading)}</p>`
-              : `<div style="margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;">
-                   <strong style="color:${accent};font-size:14px;">${escapeHtml(t.page3Heading)} (Continued)</strong>
-                   <span style="font-size:12px;color:#64748b;">${escapeHtml(portfolio.displayCountText)} ${escapeHtml(portfolio.categoryNameSnapshot)}</span>
-                 </div>`
-          }
-          ${cards}
-          ${
-            isLast
-              ? `<div class="cta-box">
-                   <div>
-                     <div style="font-size:15px;font-weight:700;">${escapeHtml(t.closingTitle)}</div>
-                     <div style="font-size:11px;color:#cbd5e1;margin-top:3px;">${escapeHtml(t.closingSubtitle)}</div>
-                   </div>
-                   <div style="text-align:right;font-size:11px;">
-                     <div><strong>${escapeHtml(t.companyEmail)}</strong></div>
-                     <div style="color:#cbd5e1;">${escapeHtml(t.companyPhone)}</div>
-                   </div>
-                 </div>`
-              : ''
-          }
+          ${isFirst ? `<h2 class="sec-h">${formatRichHtml(t.page3Heading || 'Featured Projects')}</h2>` : ''}
+          <div class="case-card">
+            ${imgs.length > 0 ? `<div class="img-grid cols-${imgs.length}">${imgs.map((src) => `<img src="${escapeHtml(resolveAssetUrl(src))}" />`).join('')}</div>` : ''}
+            <h3 style="color:${accent};font-size:${sz(20)};margin:8px 0 6px;">${formatRichHtml(proj.title)}</h3>
+            <div class="tags">${highlights.slice(0, 4).map((h) => `<span class="tag">${formatRichHtml(h)}</span>`).join('')}</div>
+            ${hasText(challenge) ? `<h4 class="sub-h">Challenge</h4><p class="body-p">${formatRichHtml(challenge)}</p>` : ''}
+            ${hasText(proj.solution) ? `<h4 class="sub-h">Solution</h4><p class="body-p">${formatRichHtml(proj.solution)}</p>` : ''}
+            ${techGridHtml}
+            ${results.length > 0 ? `<h4 class="sub-h">Results</h4><ul class="bullets">${results.slice(0, 6).map((r) => `<li>${formatRichHtml(r)}</li>`).join('')}</ul>` : ''}
+            ${hasText(proj.clientQuote) ? `<div class="quote-box"><div style="color:#f59e0b;">★★★★★</div><p>"${formatRichHtml(proj.clientQuote)}"</p></div>` : ''}
+          </div>
         </div>
-        <div class="footer">
-          <span>${escapeHtml(t.companyName)} · Confidential Client Portfolio</span>
-          <span>Page ${3 + pageIdx} of ${totalPages}</span>
-        </div>
+        ${isFirst ? footer(pNum) : ''}
       </section>`;
     })
     .join('');
+
+  const reviewPagesHtml = testimonialPages
+    .map((reviews, rIdx) => {
+      pageNum += 1;
+      const pNum = pageNum;
+      const isFirst = rIdx === 0;
+      const isLast = rIdx === testimonialPages.length - 1;
+      return `
+      <section class="page" style="justify-content:flex-start;">
+        <div>
+          ${isFirst ? `<h2 class="sec-h">${formatRichHtml(t.testimonialsTitle || 'Client Testimonials')}</h2><p class="body-p" style="margin-bottom:14px;">${formatRichHtml(t.testimonialsSubtitle || '')}</p>` : ''}
+          ${reviews.map((rev) => `<div class="quote-box" style="margin-bottom:14px;padding:15px;"><div style="color:#f59e0b;">★★★★★</div><p style="margin:6px 0;font-size:${sz(13)};">"${formatRichHtml(rev.quote)}"</p><div style="color:${accent};font-weight:700;font-size:${sz(14)};">${formatRichHtml(rev.author)}</div><div style="color:#64748b;font-size:${sz(12)};">${formatRichHtml(rev.meta || '')}</div></div>`).join('')}
+        </div>
+        ${isLast ? `<div style="margin-top:24px;">${footer(pNum)}</div>` : ''}
+      </section>`;
+    })
+    .join('');
+
+  pageNum += 1;
+  const envPageNum = ++pageNum;
+  pageNum += 1;
+  const featClientPageNum = ++pageNum;
+  pageNum += 1;
+  const expectPageNum = ++pageNum;
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <title>${escapeHtml(portfolio.portfolioTitle)}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Lato:wght@400;700;900&family=Merriweather:wght@400;700;900&family=Montserrat:wght@400;500;600;700;800&family=Open+Sans:wght@400;600;700;800&family=Playfair+Display:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <style>
     @page { size: A4; margin: 0; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; background: #fff; }
-    .page { width: 210mm; height: 297mm; padding: 14mm 16mm; overflow: hidden; page-break-after: always; display: flex; flex-direction: column; justify-content: space-between; border-top: 6px solid ${accent}; }
+    body { font-family: 'Tahoma', 'Segoe UI', Verdana, Arial, sans-serif; color: #0f172a; background: #fff; font-size: ${sz(13.5)}; }
+    .page { width: 210mm; height: 297mm; padding: 12mm 14mm; page-break-after: always; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
     .page:last-child { page-break-after: auto; }
-    .badge { display: inline-block; padding: 5px 11px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; color: ${accent}; background: ${accent}18; margin-bottom: 12px; }
-    .brand { font-size: 22px; font-weight: 800; color: ${accent}; }
-    .tagline { font-size: 12px; color: #475569; margin-top: 2px; }
-    .hero-title { font-size: 32px; line-height: 1.15; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
-    .hero-sub { font-size: 13px; line-height: 1.55; color: #475569; margin-bottom: 16px; }
-    .cover-img { width: 100%; height: 210px; object-fit: cover; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 16px; }
-    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-    .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; text-align: center; }
-    .stat-val { font-size: 20px; font-weight: 800; color: ${accent}; }
-    .stat-lbl { font-size: 10px; color: #64748b; margin-top: 2px; }
-    .section-title { font-size: 24px; font-weight: 800; margin-bottom: 8px; }
-    .about-text { font-size: 12.5px; line-height: 1.6; color: #334155; margin-bottom: 14px; }
-    .services { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
-    .service-card { border: 1px solid #e2e8f0; border-left: 4px solid ${accent}; border-radius: 10px; padding: 12px; background: #f8fafc; }
-    .service-card h4 { font-size: 13px; margin-bottom: 4px; }
-    .service-card p { font-size: 11px; color: #475569; line-height: 1.45; }
-    .count-banner { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-radius: 12px; background: ${accent}; color: #fff; margin-bottom: 14px; }
-    .count-num { font-size: 32px; font-weight: 900; }
-    .project-card { display: grid; grid-template-columns: 205px 1fr; gap: 14px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 12px; height: 228px; overflow: hidden; }
-    .proj-thumb { width: 205px; height: 198px; object-fit: cover; border-radius: 8px; border: 1px solid #e2e8f0; }
-    .proj-body { display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
-    .proj-meta { font-size: 10.5px; font-weight: 700; color: ${accent}; text-transform: uppercase; }
-    .proj-body h3 { font-size: 15px; margin: 4px 0; }
-    .proj-body p { font-size: 11.5px; color: #475569; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
-    .proj-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .tags { display: flex; flex-wrap: wrap; gap: 4px; }
-    .tags span { font-size: 9.5px; padding: 2px 6px; border-radius: 999px; background: #f1f5f9; color: #334155; }
-    .yt-link { font-size: 10.5px; font-weight: 700; color: #dc2626; text-decoration: none; white-space: nowrap; }
-    .cta-box { margin-top: 10px; padding: 14px 16px; border-radius: 10px; background: #0f172a; color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .footer { border-top: 1px solid #e2e8f0; padding-top: 8px; font-size: 10.5px; color: #64748b; display: flex; justify-content: space-between; }
+    .cover { background: linear-gradient(150deg, ${accent}, #1845A6); color: #fff; text-align: center; justify-content: space-between; padding: 26mm 15mm 14mm; }
+    .cover-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; width: 580px; margin: 54px auto 0; }
+    .glass { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; padding: 34px 18px; }
+    .sec-h { font-size: ${sz(30)}; font-weight: 800; color: ${accent}; border-bottom: 3px solid ${accent}; padding-bottom: 8px; margin-bottom: 18px; }
+    .callout { background: #f8fafc; border-left: 4px solid ${accent}; padding: 18px 20px; border-radius: 0 8px 8px 0; font-size: ${sz(15)}; line-height: 1.6; }
+    .blue-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 24px 0; }
+    .blue-stat { background: linear-gradient(150deg, ${accent}, #1845A6); color: #fff; border-radius: 12px; padding: 30px 12px; text-align: center; }
+    .tech-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 8px; }
+    .tech-cell { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 9px 6px; text-align: center; font-size: ${sz(12.5)}; }
+    .srv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .srv-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; }
+    .case-card { border: 1px solid #cbd5e1; border-radius: 12px; padding: 18px; }
+    .img-grid { display: grid; gap: 6px; height: 130px; margin-bottom: 10px; }
+    .img-grid.cols-1 { grid-template-columns: 1fr; }
+    .img-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .img-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .img-grid img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .tag { background: #e0f2fe; color: ${accent}; font-size: ${sz(12)}; font-weight: 700; padding: 4px 10px; border-radius: 6px; }
+    .sub-h { font-size: ${sz(15)}; font-weight: 700; margin: 10px 0 4px; }
+    .body-p { font-size: ${sz(13.5)}; color: #334155; line-height: 1.55; }
+    .bullets { padding-left: 18px; font-size: ${sz(13)}; color: #334155; line-height: 1.6; }
+    .quote-box { background: #f8fafc; border-left: 4px solid #10b981; border-radius: 0 8px 8px 0; padding: 12px; margin-top: 8px; font-size: ${sz(12.5)}; font-style: italic; }
+    .ind-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .ind-card { background: #f8fafc; border-left: 3px solid ${accent}; border-radius: 0 8px 8px 0; padding: 14px; min-height: 155px; }
+    .footer { border-top: 1px solid #cbd5e1; padding-top: 10px; font-size: ${sz(11)}; color: #64748b; display: flex; justify-content: space-between; }
   </style>
 </head>
 <body>
-  <section class="page">
+  <section class="page cover" style="justify-content:flex-start;">
     <div>
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #e2e8f0;padding-bottom:12px;">
-        <div>
-          <div class="brand">${escapeHtml(t.companyName)}</div>
-          <div class="tagline">${escapeHtml(t.companyTagline)}</div>
-        </div>
-        <div style="text-align:right;font-size:11px;color:#64748b;">
-          <strong>${escapeHtml(portfolio.categoryNameSnapshot)} Portfolio</strong>
-          <div>${new Date().getFullYear()} Edition</div>
-        </div>
-      </div>
-      <div style="margin-top:22px;">
-        <div class="badge">${escapeHtml(t.coverBadge)}</div>
-        <h1 class="hero-title">${escapeHtml(t.coverTitle)}</h1>
-        <p class="hero-sub">${escapeHtml(t.coverSubtitle)}</p>
-        ${t.coverImageUrl ? `<img class="cover-img" src="${escapeHtml(resolveAssetUrl(t.coverImageUrl))}" alt="Cover" />` : ''}
-        <div class="stats">
-          ${(t.stats || []).map((s) => `<div class="stat-box"><div class="stat-val">${escapeHtml(s.value)}</div><div class="stat-lbl">${escapeHtml(s.label)}</div></div>`).join('')}
-        </div>
+      <h1 style="font-size:${sz(44)};font-weight:800;text-transform:uppercase;line-height:1.35;">${formatRichHtml(t.coverTitle || t.companyName)}</h1>
+      <p style="margin-top:20px;font-size:${sz(20)};">${formatRichHtml(t.coverSubtitle || t.companyTagline)}</p>
+      <div class="cover-grid">
+        ${(t.stats || []).slice(0, 4).map((s) => `<div class="glass"><div style="font-size:${sz(40)};font-weight:800;">${formatRichHtml(s.value)}</div><div style="font-size:${sz(14)};margin-top:10px;">${formatRichHtml(s.label)}</div></div>`).join('')}
       </div>
     </div>
-    <div class="footer">
-      <span>${escapeHtml(t.companyEmail)} · ${escapeHtml(t.companyPhone)}</span>
-      <span>Page 1 of ${totalPages}</span>
+    <div style="flex:1;display:flex;align-items:center;justify-content:center;">
+      <div style="font-size:${sz(16.5)};line-height:1.45;">
+        <div style="font-size:${sz(18.5)};"><strong>${formatRichHtml(t.companyName)}</strong></div>
+        <div>${formatRichHtml(t.companyLocation)}</div>
+        <div>${formatRichHtml(t.companyPhone)} | ${formatRichHtml(t.companyEmail)}</div>
+        <div>${formatRichHtml(t.companyWebsite)}</div>
+      </div>
     </div>
   </section>
 
   <section class="page">
     <div>
-      <div class="badge">COMPANY OVERVIEW</div>
-      <h2 class="section-title">${escapeHtml(t.aboutTitle)}</h2>
-      <p class="about-text">${escapeHtml(t.aboutDescription)}</p>
-      ${t.aboutImageUrl ? `<img class="cover-img" style="height:175px;" src="${escapeHtml(resolveAssetUrl(t.aboutImageUrl))}" alt="About" />` : ''}
-      <div class="services">
-        ${(t.services || []).map((srv) => `<div class="service-card"><h4>${escapeHtml(srv.title)}</h4><p>${escapeHtml(srv.description)}</p></div>`).join('')}
-      </div>
-    </div>
-    <div class="footer">
-      <span>${escapeHtml(t.companyWebsite)} · ${escapeHtml(t.companyLocation)}</span>
-      <span>Page 2 of ${totalPages}</span>
+      <h2 class="sec-h">${formatRichHtml(t.aboutTitle || 'Executive Summary')}</h2>
+      <div class="callout"><p>${formatRichHtml(t.aboutDescription || '')}</p><p style="margin-top:12px;">${formatRichHtml(t.aboutSecondaryDescription || '')}</p></div>
+      <h3 class="sub-h" style="margin-top:22px;font-size:${sz(18)};">${formatRichHtml(t.missionTitle || 'Our Mission')}</h3>
+      <p class="body-p">${formatRichHtml(t.missionDescription || '')}</p>
+      <div class="blue-stats">${(t.summaryStats || []).slice(0, 3).map((s) => `<div class="blue-stat"><div style="font-size:${sz(40)};font-weight:800;">${formatRichHtml(s.value)}</div><div style="font-size:${sz(13)};margin-top:8px;">${formatRichHtml(s.label)}</div></div>`).join('')}</div>
+      <h3 class="sub-h" style="font-size:${sz(18)};">${formatRichHtml(t.achievementsTitle || 'Key Achievements')}</h3>
+      <ul class="bullets">${(t.achievements || []).filter(hasText).map((a) => `<li>${formatRichHtml(a)}</li>`).join('')}</ul>
     </div>
   </section>
 
-  ${projectPageHtml}
+  <section class="page">
+    <div>
+      <h2 style="font-size:${sz(28)};font-weight:800;color:${accent};margin-bottom:8px;">${formatRichHtml(t.techStackTitle || 'Technology Stack')}</h2>
+      <p class="body-p" style="margin-bottom:12px;">${formatRichHtml(t.techStackSubtitle || '')}</p>
+      ${(t.techGroups || []).map((g) => `<div style="margin-bottom:12px;"><h4 class="sub-h" style="font-size:${sz(15.5)};">${formatRichHtml(g.category)}</h4><div class="tech-grid">${(g.items || []).filter(hasText).map((item) => `<div class="tech-cell">${formatRichHtml(item)}</div>`).join('')}</div></div>`).join('')}
+      <h3 class="sub-h" style="color:${accent};font-size:${sz(18)};margin-top:14px;">${formatRichHtml(t.specializedSkillsTitle || 'Specialized Skills')}</h3>
+      <ul class="bullets">${(t.specializedSkills || []).filter(hasText).map((s) => `<li>${formatRichHtml(s)}</li>`).join('')}</ul>
+    </div>
+  </section>
+
+  <section class="page">
+    <div>
+      <h2 class="sec-h">${formatRichHtml(t.servicesTitle || 'Service Offerings')}</h2>
+      <div class="srv-grid">
+        ${(t.services || []).map((srv) => `<div class="srv-card"><h4 style="color:${accent};font-size:${sz(16)};margin-bottom:8px;">${formatRichHtml(srv.title)}</h4><ul class="bullets">${(srv.bullets || []).filter(hasText).map((b) => `<li>${formatRichHtml(b)}</li>`).join('')}</ul>${hasText(srv.techNote) ? `<div style="color:${accent};font-size:${sz(13.5)};font-weight:700;margin-top:10px;">${formatRichHtml(srv.techNote)}</div>` : ''}</div>`).join('')}
+      </div>
+    </div>
+    ${footer(4)}
+  </section>
+
+  ${projectPagesHtml}
+  ${reviewPagesHtml}
+
+  <section class="page">
+    <div>
+      <h2 class="sec-h">${formatRichHtml(t.whyChooseTitle || 'Why Choose Walking Dreamz Technologies')}</h2>
+      <div class="blue-stats">${(t.whyChooseStats || []).slice(0, 3).map((s) => `<div class="blue-stat"><div style="font-size:${sz(36)};font-weight:800;">${formatRichHtml(s.value)}</div><div style="font-size:${sz(13)};margin-top:8px;">${formatRichHtml(s.label)}</div></div>`).join('')}</div>
+      <div class="srv-grid">${(t.whyChoosePillars || []).map((p) => `<div><h4 class="sub-h" style="font-size:${sz(16)};">${formatRichHtml(p.title)}</h4><ul class="bullets">${(p.bullets || []).filter(hasText).map((b) => `<li>${formatRichHtml(b)}</li>`).join('')}</ul></div>`).join('')}</div>
+    </div>
+  </section>
+
+  <section class="page" style="justify-content:flex-start;">
+    <div>
+      <h2 class="sub-h" style="font-size:${sz(20)};margin-top:0;">${formatRichHtml(t.workEnvironmentTitle || 'Professional Work Environment')}</h2>
+      <p class="body-p" style="margin:10px 0 14px;font-size:${sz(14)};">${formatRichHtml(t.workEnvironmentSubtitle || '')}</p>
+      <ul class="bullets" style="font-size:${sz(13.5)};">${(t.workEnvironmentPoints || []).filter(hasText).map((pt) => `<li>${formatRichHtml(pt)}</li>`).join('')}</ul>
+    </div>
+    <div style="margin-top:28px;">${footer(envPageNum)}</div>
+  </section>
+
+  <section class="page">
+    <div>
+      <h2 class="sec-h">${formatRichHtml(t.industriesTitle || 'Industries We Serve')}</h2>
+      <div class="ind-grid">${(t.industries || []).map((i) => `<div class="ind-card"><h4 style="color:${accent};font-size:${sz(15)};margin-bottom:6px;">${formatRichHtml(i.title)}</h4><p style="font-size:${sz(12.5)};color:#334155;line-height:1.5;">${formatRichHtml(i.description)}</p></div>`).join('')}</div>
+    </div>
+  </section>
+
+  <section class="page" style="justify-content:flex-start;">
+    <div>
+      <h2 class="sub-h" style="font-size:${sz(20)};margin-top:0;">${formatRichHtml(t.featuredClientsTitle || 'Featured Client Projects by Industry')}</h2>
+      <ul class="bullets" style="margin-top:12px;font-size:${sz(13.5)};">${(t.featuredClientsByIndustry || []).filter(hasText).map((line) => `<li>${formatRichHtml(line)}</li>`).join('')}</ul>
+    </div>
+    <div style="margin-top:28px;">${footer(featClientPageNum)}</div>
+  </section>
+
+  <section class="page">
+    <div>
+      <h2 class="sec-h">${formatRichHtml(t.closingTitle || "Let's Build Your Next Digital Solution")}</h2>
+      <p class="body-p" style="margin:14px 0 32px;font-size:${sz(14)};">${formatRichHtml(t.closingSubtitle || '')}</p>
+      <div style="background:linear-gradient(150deg,${accent},#1845A6);color:#fff;border-radius:12px;padding:42px 28px;text-align:center;">
+        <h3 style="font-size:${sz(26)};margin-bottom:10px;">${formatRichHtml(t.ctaBoxTitle || 'Ready to Get Started?')}</h3>
+        <p style="font-size:${sz(13.5)};margin-bottom:22px;">${formatRichHtml(t.ctaBoxSubtitle || '')}</p>
+        <div style="background:rgba(255,255,255,0.15);border-radius:10px;padding:22px;text-align:left;max-width:460px;margin:0 auto;font-size:${sz(14.5)};line-height:1.9;">
+          <div><strong>Email:</strong> ${formatRichHtml(t.companyEmail)}</div>
+          <div><strong>Phone:</strong> ${formatRichHtml(t.companyPhone)}</div>
+          <div><strong>Website:</strong> ${formatRichHtml(t.companyWebsite)}</div>
+          <div><strong>Office:</strong> ${formatRichHtml(t.companyLocation)}</div>
+        </div>
+        ${hasText(t.freelancerUrl) ? `<div style="margin-top:22px;font-size:${sz(14)};"><strong>Freelancer.com Profile (Top 3% Verified):</strong><br/>${formatRichHtml(t.freelancerUrl)}</div>` : ''}
+      </div>
+    </div>
+  </section>
+
+  <section class="page" style="justify-content:flex-start;">
+    <div>
+      <h2 class="sub-h" style="font-size:${sz(20)};margin-top:0;">${formatRichHtml(t.whatToExpectTitle || 'What to Expect')}</h2>
+      <div class="srv-grid" style="margin-top:12px;">${(t.whatToExpectSteps || []).map((st) => `<div class="srv-card"><strong style="color:${accent};font-size:${sz(16)};">${formatRichHtml(st.title)}</strong><p class="body-p" style="margin-top:6px;">${formatRichHtml(st.description)}</p></div>`).join('')}</div>
+      <h3 class="sub-h" style="font-size:${sz(19)};margin-top:26px;">${formatRichHtml(t.whyReachOutTitle || 'Why Reach Out?')}</h3>
+      <ul class="bullets" style="margin-top:10px;font-size:${sz(13.5)};">${(t.whyReachOutPoints || []).filter(hasText).map((pt) => `<li>${formatRichHtml(pt)}</li>`).join('')}</ul>
+      <div style="background:#f8fafc;border-radius:10px;padding:24px;text-align:center;margin-top:26px;">
+        <div style="color:${accent};font-weight:700;font-size:${sz(17.5)};">${formatRichHtml(t.missionBannerTitle || 'Your Success is Our Mission')}</div>
+        <p class="body-p" style="margin-top:10px;">${formatRichHtml(t.missionBannerText || '')}</p>
+        <div style="color:${accent};font-weight:700;font-size:${sz(15)};margin-top:12px;">${formatRichHtml(t.missionBannerCta || '')}</div>
+      </div>
+    </div>
+    <div style="margin-top:28px;">${footer(expectPageNum)}</div>
+  </section>
+
+  <section class="page cover">
+    <div>
+      <h2 style="font-size:${sz(44)};font-weight:800;text-transform:uppercase;line-height:1.35;">${formatRichHtml(t.coverTitle || t.companyName)}</h2>
+      <p style="margin-top:20px;font-size:${sz(20)};">${formatRichHtml(t.backCoverTagline || '')}</p>
+      <div class="cover-grid">
+        ${(t.backCoverStats || []).slice(0, 4).map((s) => `<div class="glass"><div style="font-size:${sz(38)};font-weight:800;">${formatRichHtml(s.value)}</div><div style="font-size:${sz(14)};margin-top:10px;">${formatRichHtml(s.label)}</div></div>`).join('')}
+      </div>
+    </div>
+    <div style="font-size:${sz(14.5)};line-height:1.7;">
+      <div style="font-size:${sz(19)};font-weight:700;margin-bottom:8px;">${formatRichHtml(t.backCoverClosing || '')}</div>
+      <div>${formatRichHtml(t.companyEmail)}</div>
+      <div>${formatRichHtml(t.companyPhone)}</div>
+      <div>${formatRichHtml(t.companyWebsite)}</div>
+      <div>${formatRichHtml(t.backCoverLocation || t.companyLocation)}</div>
+    </div>
+  </section>
 </body>
 </html>`;
 };
@@ -262,7 +354,7 @@ const generatePortfolioPdf = async (portfolioId) => {
     };
   } finally {
     if (browser) {
-      await browser.close().catch(() => {});
+      await browser.close().catch(() => { });
     }
   }
 };

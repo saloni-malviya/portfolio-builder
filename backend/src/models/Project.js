@@ -14,7 +14,7 @@ const projectSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Project title is required'],
       trim: true,
-      maxlength: [120, 'Project title cannot exceed 120 characters'],
+      maxlength: [2000, 'Project title cannot exceed 2000 characters'],
     },
     category: {
       type: mongoose.Schema.Types.ObjectId,
@@ -22,11 +22,38 @@ const projectSchema = new mongoose.Schema(
       required: [true, 'Category is required'],
       index: true,
     },
+    highlights: {
+      type: [String],
+      default: [],
+    },
+    challenge: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: [15000, 'Challenge cannot exceed 15000 characters'],
+    },
+    solution: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: [15000, 'Solution cannot exceed 15000 characters'],
+    },
+    results: {
+      type: [String],
+      default: [],
+    },
+    clientQuote: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: [5000, 'Client quote cannot exceed 5000 characters'],
+    },
+    // Preserved as legacy / combined summary fallback
     description: {
       type: String,
-      required: [true, 'Project description is required'],
       trim: true,
-      maxlength: [1500, 'Project description cannot exceed 1500 characters'],
+      default: '',
+      maxlength: [20000, 'Project description cannot exceed 20000 characters'],
     },
     techStack: {
       type: [String],

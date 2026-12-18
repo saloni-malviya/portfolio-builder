@@ -5,7 +5,7 @@ const { TemplateConfig } = require('../models/TemplateConfig');
 const { ensureSeedAssets } = require('./seedAssets');
 const connectDB = require('../config/db');
 
-// Runs startup index sync, soft-delete/shareId backfill, and default template setup (no dummy categories/projects)
+// Runs startup index sync, soft-delete/shareId backfill, and Walking Dreamz template initialization
 const autoSeedIfEmpty = async () => {
   await ensureSeedAssets();
 
@@ -41,9 +41,25 @@ const autoSeedIfEmpty = async () => {
   await Portfolio.collection.updateMany({ clientName: { $exists: true } }, { $unset: { clientName: '' } });
   await Project.collection.updateMany({ clientName: { $exists: true } }, { $unset: { clientName: '' } });
 
-  const templateCount = await TemplateConfig.countDocuments({ key: 'default' });
-  if (templateCount === 0) {
-    await TemplateConfig.create({ key: 'default' });
+  const existingTemplate = await TemplateConfig.findOne({ key: 'default' });
+  const needsTemplateUpgrade =
+    !existingTemplate ||
+    existingTemplate.companyName === 'Nexora Digital Labs' ||
+    existingTemplate.fontScale === undefined ||
+    !String(existingTemplate.aboutDescription || '').includes('==14 years of proven excellence==') ||
+    !Array.isArray(existingTemplate.testimonials) ||
+    existingTemplate.testimonials.length === 0;
+
+  if (needsTemplateUpgrade) {
+    const freshDoc = new TemplateConfig({ key: 'default' }).toObject();
+    delete freshDoc._id;
+    delete freshDoc.createdAt;
+    delete freshDoc.updatedAt;
+    await TemplateConfig.findOneAndUpdate(
+      { key: 'default' },
+      { $set: freshDoc },
+      { new: true, upsert: true, runValidators: true }
+    );
   }
 };
 

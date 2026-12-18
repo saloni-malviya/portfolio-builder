@@ -19,6 +19,7 @@ import { categoryApi, portfolioApi, projectApi } from '../api/services';
 import PortfolioTemplate from '../components/PortfolioTemplate';
 import ResponsiveA4Preview from '../components/ResponsiveA4Preview';
 import TemplateEditorSidebar from '../components/TemplateEditorSidebar';
+import { RichTextProvider, RichTextToolbar } from '../components/RichTextEditor';
 import { getPublicShareUrl } from '../utils/url';
 
 export default function GeneratorPage() {
@@ -34,11 +35,12 @@ export default function GeneratorPage() {
   const [featuredLimit, setFeaturedLimit] = useState(5);
   const [allCategoryProjects, setAllCategoryProjects] = useState([]);
   const [selectedProjectIds, setSelectedProjectIds] = useState([]);
+  const [projectEdits, setProjectEdits] = useState({});
   const [templateData, setTemplateData] = useState(null);
   const [savedPortfolio, setSavedPortfolio] = useState(null);
 
   const [editMode, setEditMode] = useState(true);
-  const [activeTab, setActiveTab] = useState('page1');
+  const [activeTab, setActiveTab] = useState('cover');
   const [scrollTarget, setScrollTarget] = useState(null);
   const previewContainerRef = useRef(null);
 
@@ -75,6 +77,7 @@ export default function GeneratorPage() {
     setFeaturedLimit(draft.featuredLimit);
     setAllCategoryProjects(draft.allCategoryProjects || []);
     setSelectedProjectIds((draft.recommendedProjects || []).map((p) => p._id));
+    setProjectEdits({});
     setTemplateData(draft.templateData);
     setPortfolioTitle(`${draft.category.name} Portfolio`);
     setSavedPortfolio(null);
@@ -102,6 +105,11 @@ export default function GeneratorPage() {
           setSelectedProjectIds(
             (p.selectedProjects || []).map((item) => String(item.projectId))
           );
+          const loadedSnapshots = {};
+          (p.selectedProjects || []).forEach((item) => {
+            loadedSnapshots[String(item.projectId)] = item;
+          });
+          setProjectEdits(loadedSnapshots);
           setTemplateData(p.templateData);
           setSavedPortfolio(p);
         } else {
@@ -152,18 +160,67 @@ export default function GeneratorPage() {
 
   const selectedProjects = useMemo(() => {
     const map = new Map(allCategoryProjects.map((p) => [String(p._id), p]));
-    return selectedProjectIds.map((id) => map.get(String(id))).filter(Boolean);
-  }, [allCategoryProjects, selectedProjectIds]);
+    return selectedProjectIds
+      .map((id) => {
+        const sid = String(id);
+        const base = map.get(sid);
+        const edit = projectEdits[sid];
+        if (!base && !edit) return null;
+        return { ...(base || {}), ...(edit || {}), _id: base?._id || sid, projectId: sid };
+      })
+      .filter(Boolean);
+  }, [allCategoryProjects, selectedProjectIds, projectEdits]);
 
   const currentCategoryName = useMemo(() => {
     const found = categories.find((c) => c._id === selectedCategoryId);
     return found?.name || 'Portfolio';
   }, [categories, selectedCategoryId]);
 
-  const handleSelectSection = (tabName) => {
+  const handleSelectSection = (tabName, { scroll = false } = {}) => {
     setEditMode(true);
     setActiveTab(tabName);
-    triggerScrollToPage(tabName);
+    if (scroll) {
+      triggerScrollToPage(tabName);
+    }
+  };
+
+  const handleUpdateField = (key, value) => {
+    setTemplateData((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleUpdateListItem = (listKey, idx, key, value) => {
+    setTemplateData((prev) => {
+      const next = [...(prev[listKey] || [])];
+      next[idx] = { ...next[idx], [key]: value };
+      return { ...prev, [listKey]: next };
+    });
+  };
+
+  const handleUpdateArrayItem = (arrayKey, idx, value) => {
+    setTemplateData((prev) => {
+      const next = [...(prev[arrayKey] || [])];
+      next[idx] = value;
+      return { ...prev, [arrayKey]: next };
+    });
+  };
+
+  const handleUpdateProjectField = (projId, key, value) => {
+    const sid = String(projId);
+    setProjectEdits((prev) => ({
+      ...prev,
+      [sid]: { ...(prev[sid] || {}), [key]: value },
+    }));
+  };
+
+  const handleUpdateProjectArrayItem = (projId, arrayKey, idx, value) => {
+    const sid = String(projId);
+    const currentProj = selectedProjects.find((p) => String(p.projectId || p._id) === sid);
+    const baseArr = [...(projectEdits[sid]?.[arrayKey] || currentProj?.[arrayKey] || [])];
+    baseArr[idx] = value;
+    setProjectEdits((prev) => ({
+      ...prev,
+      [sid]: { ...(prev[sid] || {}), [arrayKey]: baseArr },
+    }));
   };
 
   const savePortfolioRecord = async () => {
@@ -182,6 +239,17 @@ export default function GeneratorPage() {
       displayCountText: displayCountText.trim() || `${totalProjectsInCategory}+`,
       featuredLimit,
       selectedProjectIds,
+      selectedProjects: selectedProjects.map((proj) => ({
+        projectId: String(proj.projectId || proj._id),
+        title: proj.title,
+        highlights: proj.highlights || [],
+        challenge: proj.challenge || '',
+        solution: proj.solution || '',
+        results: proj.results || [],
+        clientQuote: proj.clientQuote || '',
+        description: proj.description || '',
+        techStack: proj.techStack || [],
+      })),
       templateData,
     };
 
@@ -339,55 +407,74 @@ export default function GeneratorPage() {
         </div>
       </div>
 
-      {/* Split Screen: Responsive A4 Preview + Side Form (Sidebar on top on mobile/tablet, right column on laptop/desktop) */}
+      {/* Split Screen: Responsive A4 Preview (with Top Formatting Bar on Left) + Clean Side Panel */}
       {templateData ? (
-        <div
-          className={`flex-1 min-h-0 grid gap-5 items-stretch ${
-            editMode ? 'grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_390px]' : 'grid-cols-1'
-          }`}
-        >
+        <RichTextProvider>
           <div
-            ref={previewContainerRef}
-            className="order-2 lg:order-1 lg:h-full overflow-y-auto overflow-x-hidden lg:pr-2 pb-6"
+            className={`flex-1 min-h-0 grid gap-5 items-stretch ${
+              editMode ? 'grid-cols-1 lg:grid-cols-[1fr_340px] xl:grid-cols-[1fr_360px]' : 'grid-cols-1'
+            }`}
           >
-            <ResponsiveA4Preview>
-              <PortfolioTemplate
-                portfolioTitle={portfolioTitle}
-                categoryName={currentCategoryName}
-                totalProjectsInCategory={totalProjectsInCategory}
-                displayCountText={displayCountText}
-                selectedProjects={selectedProjects}
-                templateData={templateData}
-                editMode={editMode}
-                onSelectSection={handleSelectSection}
-                scrollTarget={scrollTarget}
-                scrollContainerRef={previewContainerRef}
-              />
-            </ResponsiveA4Preview>
-          </div>
+            <div className="order-2 lg:order-1 lg:h-full min-h-0 flex flex-col">
+              {editMode && (
+                <div className="no-print shrink-0 mb-2.5">
+                  <RichTextToolbar
+                    compact
+                    placeholderText="Click any heading, text, or highlight 1 word directly below to change Font (Tahoma default), Size (A-/A+), Color & Bold"
+                    className="bg-white/95 backdrop-blur-xs border-blue-200 shadow-xs"
+                  />
+                </div>
+              )}
 
-          {editMode && (
-            <div className="no-print order-1 lg:order-2 lg:h-full min-h-0">
-              <TemplateEditorSidebar
-                activeTab={activeTab}
-                onTabChange={handleTabChange}
-                onFieldFocus={handleFieldFocus}
-                portfolioTitle={portfolioTitle}
-                setPortfolioTitle={setPortfolioTitle}
-                displayCountText={displayCountText}
-                setDisplayCountText={setDisplayCountText}
-                totalProjectsInCategory={totalProjectsInCategory}
-                featuredLimit={featuredLimit}
-                onLimitChange={handleLimitChange}
-                allCategoryProjects={allCategoryProjects}
-                selectedProjectIds={selectedProjectIds}
-                onToggleProject={handleToggleProject}
-                templateData={templateData}
-                setTemplateData={setTemplateData}
-              />
+              <div
+                ref={previewContainerRef}
+                className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden lg:pr-2 pb-6"
+              >
+                <ResponsiveA4Preview>
+                  <PortfolioTemplate
+                    portfolioTitle={portfolioTitle}
+                    categoryName={currentCategoryName}
+                    totalProjectsInCategory={totalProjectsInCategory}
+                    displayCountText={displayCountText}
+                    selectedProjects={selectedProjects}
+                    templateData={templateData}
+                    editMode={editMode}
+                    onSelectSection={handleSelectSection}
+                    onUpdateField={handleUpdateField}
+                    onUpdateListItem={handleUpdateListItem}
+                    onUpdateArrayItem={handleUpdateArrayItem}
+                    onUpdateProjectField={handleUpdateProjectField}
+                    onUpdateProjectArrayItem={handleUpdateProjectArrayItem}
+                    scrollTarget={scrollTarget}
+                    scrollContainerRef={previewContainerRef}
+                  />
+                </ResponsiveA4Preview>
+              </div>
             </div>
-          )}
-        </div>
+
+            {editMode && (
+              <div className="no-print order-1 lg:order-2 lg:h-full min-h-0">
+                <TemplateEditorSidebar
+                  activeTab={activeTab}
+                  onTabChange={handleTabChange}
+                  onFieldFocus={handleFieldFocus}
+                  portfolioTitle={portfolioTitle}
+                  setPortfolioTitle={setPortfolioTitle}
+                  displayCountText={displayCountText}
+                  setDisplayCountText={setDisplayCountText}
+                  totalProjectsInCategory={totalProjectsInCategory}
+                  featuredLimit={featuredLimit}
+                  onLimitChange={handleLimitChange}
+                  allCategoryProjects={allCategoryProjects}
+                  selectedProjectIds={selectedProjectIds}
+                  onToggleProject={handleToggleProject}
+                  templateData={templateData}
+                  setTemplateData={setTemplateData}
+                />
+              </div>
+            )}
+          </div>
+        </RichTextProvider>
       ) : (
         <div className="bg-white rounded-2xl border border-dashed border-blue-200 p-12 text-center">
           <Sparkles className="w-8 h-8 text-blue-500 mx-auto mb-2" />

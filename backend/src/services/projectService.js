@@ -3,15 +3,69 @@ const Category = require('../models/Category');
 const AppError = require('../utils/AppError');
 const uploadService = require('./uploadService');
 
-const parseTechStack = (value) => {
+const splitCommaOutsideBrackets = (str = '') => {
+  const parts = [];
+  let current = '';
+  let depth = 0;
+  let inTag = false;
+
+  for (let i = 0; i < str.length; i += 1) {
+    const ch = str[i];
+    if (ch === '<') inTag = true;
+    else if (ch === '>') inTag = false;
+    else if (!inTag && (ch === '(' || ch === '[' || ch === '{')) depth += 1;
+    else if (!inTag && (ch === ')' || ch === ']' || ch === '}')) depth = Math.max(0, depth - 1);
+
+    const isNumericComma =
+      i > 0 && i + 1 < str.length && /\d/.test(str[i - 1]) && /\d/.test(str[i + 1]);
+
+    if (ch === ',' && !inTag && depth === 0 && !isNumericComma) {
+      const cleaned = current.replace(/^[•\-*]\s*/, '').trim();
+      if (cleaned) parts.push(cleaned);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+
+  const tail = current.replace(/^[•\-*]\s*/, '').trim();
+  if (tail) parts.push(tail);
+  return parts;
+};
+
+const parseStringList = (value, separator = ',') => {
   if (!value) return [];
   if (Array.isArray(value)) {
     return value.map((item) => String(item).trim()).filter(Boolean);
   }
-  return String(value)
-    .split(',')
-    .map((item) => item.trim())
+  const str = String(value).trim();
+  if (str.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(str);
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => String(item).trim()).filter(Boolean);
+      }
+    } catch {
+      // Fallback to delimiter split
+    }
+  }
+  if (separator === ',') {
+    return splitCommaOutsideBrackets(str);
+  }
+  return str
+    .split(/\r?\n/)
+    .map((item) => item.replace(/^[•\-*]\s*/, '').trim())
     .filter(Boolean);
+};
+
+const buildFallbackDescription = (data, existing = {}) => {
+  const explicitDesc = data.description !== undefined ? String(data.description).trim() : '';
+  if (explicitDesc) return explicitDesc;
+
+  const challenge = data.challenge !== undefined ? String(data.challenge).trim() : (existing.challenge || '');
+  const solution = data.solution !== undefined ? String(data.solution).trim() : (existing.solution || '');
+  const combined = [challenge, solution].filter(Boolean).join('\n\n');
+  return combined || existing.description || '';
 };
 
 const parseExistingImages = (value) => {
@@ -40,8 +94,13 @@ const createProject = async (data, files = []) => {
   const project = await Project.create({
     title: data.title,
     category: data.category,
-    description: data.description,
-    techStack: parseTechStack(data.techStack),
+    highlights: parseStringList(data.highlights, ','),
+    challenge: data.challenge || '',
+    solution: data.solution || '',
+    results: parseStringList(data.results, '\n'),
+    clientQuote: data.clientQuote || '',
+    description: buildFallbackDescription(data),
+    techStack: parseStringList(data.techStack, ','),
     images: uploadedImages,
     youtubeLink: data.youtubeLink || '',
     liveLink: data.liveLink || '',
@@ -66,6 +125,9 @@ const getAllProjects = async (filters = {}) => {
     query.$or = [
       { title: regex },
       { description: regex },
+      { challenge: regex },
+      { solution: regex },
+      { highlights: regex },
       { techStack: regex },
     ];
   }
@@ -124,8 +186,19 @@ const updateProject = async (id, data, files = []) => {
   }
 
   if (data.title !== undefined) project.title = data.title;
-  if (data.description !== undefined) project.description = data.description;
-  if (data.techStack !== undefined) project.techStack = parseTechStack(data.techStack);
+  if (data.highlights !== undefined) project.highlights = parseStringList(data.highlights, ',');
+  if (data.challenge !== undefined) project.challenge = data.challenge;
+  if (data.solution !== undefined) project.solution = data.solution;
+  if (data.results !== undefined) project.results = parseStringList(data.results, '\n');
+  if (data.clientQuote !== undefined) project.clientQuote = data.clientQuote;
+  if (
+    data.description !== undefined ||
+    data.challenge !== undefined ||
+    data.solution !== undefined
+  ) {
+    project.description = buildFallbackDescription(data, project);
+  }
+  if (data.techStack !== undefined) project.techStack = parseStringList(data.techStack, ',');
   if (data.youtubeLink !== undefined) project.youtubeLink = data.youtubeLink;
   if (data.liveLink !== undefined) project.liveLink = data.liveLink;
   if (data.githubLink !== undefined) project.githubLink = data.githubLink;

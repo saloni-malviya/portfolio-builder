@@ -4,6 +4,7 @@ import { FileDown, Sparkles } from 'lucide-react';
 import { portfolioApi } from '../api/services';
 import PortfolioTemplate from '../components/PortfolioTemplate';
 import ResponsiveA4Preview from '../components/ResponsiveA4Preview';
+import { stripRichText } from '../utils/richText';
 
 export default function PublicPortfolioPage() {
   const { shareId } = useParams();
@@ -62,7 +63,7 @@ export default function PublicPortfolioPage() {
                 {portfolio.portfolioTitle}
               </div>
               <div className="text-[11px] text-blue-700 font-medium truncate">
-                {portfolio.templateData?.companyName} · {portfolio.categoryNameSnapshot}
+                {stripRichText(portfolio.templateData?.companyName)} · {portfolio.categoryNameSnapshot}
               </div>
             </div>
           </div>
