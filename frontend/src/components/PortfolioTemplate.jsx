@@ -6,7 +6,6 @@ import {
   Phone,
   MapPin,
   Pencil,
-  ExternalLink,
   Github,
   Star,
   Trophy,
@@ -73,6 +72,148 @@ function InlineText({
 }
 
 const hasText = (val = '') => stripRichText(val).length > 0;
+
+function ProjectImageFrame({
+  project,
+  imgUrls,
+  editMode,
+  onUpdateProjectField,
+  onSelectSection,
+}) {
+  const frameRef = useRef(null);
+  const defaultHeight = imgUrls.length >= 3 ? 130 : imgUrls.length === 2 ? 145 : 165;
+  const rawHeight = Number(project?.imageHeight);
+  const boxHeight = Number.isFinite(rawHeight) && rawHeight > 0
+    ? Math.max(90, Math.min(250, Math.round(rawHeight)))
+    : defaultHeight;
+  const fitMode = project?.imageFit === 'cover' ? 'cover' : 'contain';
+  const projId = String(project?.projectId || project?._id || '');
+  const titlePlain = stripRichText(project?.title || 'Project');
+
+  const setHeight = (nextPx) => {
+    if (!onUpdateProjectField || !projId) return;
+    const clamped = Math.max(90, Math.min(250, Math.round(nextPx)));
+    onUpdateProjectField(projId, 'imageHeight', clamped);
+  };
+
+  const setFit = (nextFit) => {
+    if (!onUpdateProjectField || !projId) return;
+    onUpdateProjectField(projId, 'imageFit', nextFit);
+  };
+
+  const handleStartDrag = (e) => {
+    if (!editMode || !onUpdateProjectField || !projId) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const startY = e.clientY;
+    const startHeight = boxHeight;
+    const rectHeight = frameRef.current?.getBoundingClientRect().height || startHeight;
+    const scaleFactor = rectHeight > 0 ? rectHeight / startHeight : 1;
+
+    const onMove = (moveEvent) => {
+      const deltaPx = (moveEvent.clientY - startY) / scaleFactor;
+      setHeight(startHeight + deltaPx);
+    };
+
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  return (
+    <div className="relative group/img">
+      {editMode && onUpdateProjectField && (
+        <div
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectSection?.('projects');
+          }}
+          className="no-print opacity-0 group-hover/img:opacity-100 focus-within:opacity-100 transition-opacity absolute top-2 left-2 z-20 inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-900/85 backdrop-blur-xs text-white text-[10px] font-semibold shadow-md"
+        >
+          <button
+            type="button"
+            onClick={() => setFit('contain')}
+            className={`px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
+              fitMode === 'contain' ? 'bg-blue-500 text-white' : 'hover:bg-white/15 text-slate-200'
+            }`}
+            title="Show full image without cutting edges"
+          >
+            Full
+          </button>
+          <button
+            type="button"
+            onClick={() => setFit('cover')}
+            className={`px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
+              fitMode === 'cover' ? 'bg-blue-500 text-white' : 'hover:bg-white/15 text-slate-200'
+            }`}
+            title="Crop & fill box edge-to-edge"
+          >
+            Fill
+          </button>
+          <span className="h-3 w-px bg-white/25 mx-0.5" />
+          <button
+            type="button"
+            onClick={() => setHeight(boxHeight - 10)}
+            className="w-4 h-4 rounded bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
+            title="Decrease image height (-10px)"
+          >
+            -
+          </button>
+          <span className="min-w-[34px] text-center font-mono text-[10px]">{boxHeight}px</span>
+          <button
+            type="button"
+            onClick={() => setHeight(boxHeight + 10)}
+            className="w-4 h-4 rounded bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"
+            title="Increase image height (+10px)"
+          >
+            +
+          </button>
+        </div>
+      )}
+
+      <div
+        ref={frameRef}
+        className={`grid gap-2 overflow-hidden rounded-lg border border-slate-200/80 ${
+          fitMode === 'contain' ? 'bg-[#F8FAFC] p-1' : 'bg-slate-50'
+        } ${
+          imgUrls.length >= 3
+            ? 'grid-cols-3'
+            : imgUrls.length === 2
+              ? 'grid-cols-2'
+              : 'grid-cols-1'
+        }`}
+        style={{ height: `${boxHeight}px`, gridTemplateRows: 'minmax(0, 1fr)' }}
+      >
+        {imgUrls.slice(0, 3).map((src, imgIdx) => (
+          <img
+            key={imgIdx}
+            src={resolveAssetUrl(src)}
+            alt={`${titlePlain} preview ${imgIdx + 1}`}
+            className={`w-full h-full min-h-0 min-w-0 ${
+              fitMode === 'contain' ? 'object-contain rounded-xs' : 'object-cover'
+            }`}
+          />
+        ))}
+      </div>
+
+      {editMode && onUpdateProjectField && (
+        <div
+          onMouseDown={handleStartDrag}
+          onClick={(e) => e.stopPropagation()}
+          title="Drag up/down to resize image height"
+          className="no-print opacity-0 group-hover/img:opacity-100 transition-opacity absolute -bottom-1.5 left-1/2 -translate-x-1/2 z-20 px-4 py-0.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[9px] font-bold shadow cursor-ns-resize select-none"
+        >
+          Resize ↕
+        </div>
+      )}
+    </div>
+  );
+}
 
 function StarRow({ rating = '5' }) {
   const numeric = Number(rating) || 5;
@@ -870,54 +1011,55 @@ export default function PortfolioTemplate({
                 >
                   <div className="rounded-xl border border-slate-300 bg-white p-5 space-y-3">
                     {imgUrls.length > 0 && (
-                      <div
-                        className={`grid gap-2 overflow-hidden rounded-lg border border-slate-100 bg-slate-50 ${imgUrls.length >= 3
-                          ? 'grid-cols-3 h-[115px]'
-                          : imgUrls.length === 2
-                            ? 'grid-cols-2 h-[125px]'
-                            : 'grid-cols-1 h-[135px]'
-                          }`}
-                      >
-                        {imgUrls.slice(0, 3).map((src, imgIdx) => (
-                          <img
-                            key={imgIdx}
-                            src={resolveAssetUrl(src)}
-                            alt={`${stripRichText(project.title)} preview ${imgIdx + 1}`}
-                            className="w-full h-full object-cover"
-                          />
-                        ))}
-                      </div>
+                      <ProjectImageFrame
+                        project={project}
+                        imgUrls={imgUrls}
+                        editMode={editMode}
+                        onUpdateProjectField={onUpdateProjectField}
+                        onSelectSection={onSelectSection}
+                      />
                     )}
 
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-bold leading-snug flex-1 min-w-0" style={{ color: accent, ...sz(20) }}>
-                        <InlineText
-                          value={project.title}
-                          onChange={
-                            onUpdateProjectField
-                              ? (val) => onUpdateProjectField(String(project.projectId || project._id), 'title', val)
-                              : undefined
-                          }
-                          editMode={editMode}
-                          multiline={false}
-                          label={`Project ${idx + 1} Title`}
-                          defaultBold
-                          onFocusSection={() => onSelectSection?.('projects')}
-                        />
-                      </h3>
-                      {(project.liveLink || project.githubLink || project.youtubeLink) && (
+                      {(() => {
+                        const safeLiveUrl =
+                          project.liveLink && /^https?:\/\//i.test(String(project.liveLink).trim())
+                            ? String(project.liveLink).trim()
+                            : '';
+                        const titleContent = (
+                          <InlineText
+                            value={project.title}
+                            onChange={
+                              onUpdateProjectField
+                                ? (val) => onUpdateProjectField(String(project.projectId || project._id), 'title', val)
+                                : undefined
+                            }
+                            editMode={editMode}
+                            multiline={false}
+                            label={`Project ${idx + 1} Title`}
+                            defaultBold
+                            onFocusSection={() => onSelectSection?.('projects')}
+                          />
+                        );
+                        return (
+                          <h3 className="font-bold leading-snug flex-1 min-w-0" style={{ color: accent, ...sz(20) }}>
+                            {!editMode && safeLiveUrl ? (
+                              <a
+                                href={safeLiveUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="hover:underline hover:opacity-85 transition-opacity"
+                              >
+                                {titleContent}
+                              </a>
+                            ) : (
+                              titleContent
+                            )}
+                          </h3>
+                        );
+                      })()}
+                      {(project.githubLink || project.youtubeLink) && (
                         <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
-                          {project.liveLink && (
-                            <a
-                              href={project.liveLink}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold hover:underline"
-                              style={sz(11)}
-                            >
-                              <ExternalLink className="w-3 h-3" /> Live
-                            </a>
-                          )}
                           {project.githubLink && (
                             <a
                               href={project.githubLink}
@@ -1113,7 +1255,7 @@ export default function PortfolioTemplate({
                       <div className="bg-[#F8FAFC] border-l-4 border-emerald-500 rounded-r-lg p-3.5">
                         <StarRow rating="5" />
                         <p className="italic text-slate-700 leading-relaxed" style={sz(12.5)}>
-                          &ldquo;
+                        
                           <InlineText
                             value={project.clientQuote}
                             onChange={
@@ -1126,7 +1268,7 @@ export default function PortfolioTemplate({
                             label={`Project ${idx + 1} Quote`}
                             onFocusSection={() => onSelectSection?.('projects')}
                           />
-                          &rdquo;
+                          
                         </p>
                       </div>
                     )}
@@ -1215,7 +1357,7 @@ export default function PortfolioTemplate({
                           label={`Review ${globalRevIdx + 1} Quote`}
                           onFocusSection={() => onSelectSection?.('reviews')}
                         />
-                        &rdquo;
+                      &rdquo;
                       </p>
                       <div className="font-bold pt-0.5" style={{ color: accent, ...sz(14) }}>
                         <InlineText
