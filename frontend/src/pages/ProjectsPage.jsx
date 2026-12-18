@@ -35,6 +35,17 @@ import {
   RichTextToolbar,
 } from '../components/RichTextEditor';
 import { formatRichHtml, splitRichCommaList, stripRichText } from '../utils/richText';
+import {
+  CATEGORY_INVALID_CHARS_REGEX,
+  TITLE_INVALID_CHARS_REGEX,
+  validateCategoryDescription,
+  validateCategoryName,
+  validateHttpUrl,
+  validateProjectTitle,
+  validateReadableText,
+  validateTagItem,
+  validateTagItems,
+} from '../utils/validation';
 
 const EMPTY_PROJECT_FORM = {
   title: '',
@@ -113,11 +124,13 @@ export default function ProjectsPage() {
   const [showCatModal, setShowCatModal] = useState(false);
   const [editingCat, setEditingCat] = useState(null);
   const [catForm, setCatForm] = useState({ name: '', description: '', accentColor: '#2563EB' });
+  const [catErrors, setCatErrors] = useState({ name: '', description: '' });
 
   // Project modal state (multiple Cloudinary images)
   const [showProjectModal, setShowProjectModal] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [projectForm, setProjectForm] = useState(EMPTY_PROJECT_FORM);
+  const [projectErrors, setProjectErrors] = useState({});
   const [techStackDraft, setTechStackDraft] = useState('');
   const [existingImages, setExistingImages] = useState([]);
   const [newImageFiles, setNewImageFiles] = useState([]);
@@ -127,6 +140,7 @@ export default function ProjectsPage() {
   // Inline quick category creation inside Project modal
   const [quickCatOpen, setQuickCatOpen] = useState(false);
   const [quickCatName, setQuickCatName] = useState('');
+  const [quickCatError, setQuickCatError] = useState('');
 
   useEffect(() => {
     const paramView = searchParams.get('view');
@@ -196,6 +210,7 @@ export default function ProjectsPage() {
   const openAddCategory = () => {
     setEditingCat(null);
     setCatForm({ name: '', description: '', accentColor: '#2563EB' });
+    setCatErrors({ name: '', description: '' });
     setShowCatModal(true);
   };
 
@@ -206,17 +221,45 @@ export default function ProjectsPage() {
       description: cat.description || '',
       accentColor: cat.accentColor || '#2563EB',
     });
+    setCatErrors({ name: '', description: '' });
     setShowCatModal(true);
+  };
+
+  const handleCategoryNameInput = (rawValue) => {
+    setCatForm((prev) => ({ ...prev, name: rawValue }));
+    setCatErrors((prev) => {
+      if (CATEGORY_INVALID_CHARS_REGEX.test(rawValue)) {
+        return { ...prev, name: validateCategoryName(rawValue) || '' };
+      }
+      if (prev.name) {
+        return { ...prev, name: validateCategoryName(rawValue) || '' };
+      }
+      return prev;
+    });
   };
 
   const handleSaveCategory = async (e) => {
     e.preventDefault();
+    const nameErr = validateCategoryName(catForm.name);
+    const descErr = validateCategoryDescription(catForm.description);
+    if (nameErr || descErr) {
+      setCatErrors({ name: nameErr || '', description: descErr || '' });
+      toast.error(nameErr || descErr);
+      return;
+    }
+
+    const payload = {
+      ...catForm,
+      name: catForm.name.trim().replace(/\s+/g, ' '),
+      description: catForm.description.trim(),
+    };
+
     try {
       if (editingCat) {
-        await categoryApi.update(editingCat._id, catForm);
+        await categoryApi.update(editingCat._id, payload);
         toast.success('Category updated');
       } else {
-        await categoryApi.create(catForm);
+        await categoryApi.create(payload);
         toast.success('Category created');
       }
       setShowCatModal(false);
@@ -249,10 +292,12 @@ export default function ProjectsPage() {
           : categories[0]?._id || '',
     });
     setTechStackDraft('');
+    setProjectErrors({});
     setExistingImages([]);
     setNewImageFiles([]);
     setNewImagePreviews([]);
     setQuickCatOpen(false);
+    setQuickCatError('');
     setShowProjectModal(true);
   };
 
@@ -274,22 +319,46 @@ export default function ProjectsPage() {
       isFeatured: Boolean(proj.isFeatured),
     });
     setTechStackDraft('');
+    setProjectErrors({});
     setExistingImages(proj.images || []);
     setNewImageFiles([]);
     setNewImagePreviews([]);
     setQuickCatOpen(false);
+    setQuickCatError('');
     setShowProjectModal(true);
   };
 
+  const handleQuickCatNameInput = (rawValue) => {
+    setQuickCatName(rawValue);
+    setQuickCatError((prev) => {
+      if (CATEGORY_INVALID_CHARS_REGEX.test(rawValue)) {
+        return validateCategoryName(rawValue) || '';
+      }
+      if (prev) {
+        return validateCategoryName(rawValue) || '';
+      }
+      return prev;
+    });
+  };
+
   const handleQuickCreateCategory = async () => {
-    if (!quickCatName.trim()) return;
+    const nameErr = validateCategoryName(quickCatName);
+    if (nameErr) {
+      setQuickCatError(nameErr);
+      toast.error(nameErr);
+      return;
+    }
+
     try {
-      const res = await categoryApi.create({ name: quickCatName.trim() });
+      const cleanName = quickCatName.trim().replace(/\s+/g, ' ');
+      const res = await categoryApi.create({ name: cleanName });
       const created = res.data;
       toast.success(`Category "${created.name}" added`);
       setCategories((prev) => [...prev, { ...created, projectCount: 0 }]);
       setProjectForm((prev) => ({ ...prev, category: created._id }));
+      setProjectErrors((prev) => ({ ...prev, category: '' }));
       setQuickCatName('');
+      setQuickCatError('');
       setQuickCatOpen(false);
     } catch (err) {
       toast.error(err.message);
@@ -309,6 +378,7 @@ export default function ProjectsPage() {
     const previews = files.map((file) => URL.createObjectURL(file));
     setNewImageFiles((prev) => [...prev, ...files]);
     setNewImagePreviews((prev) => [...prev, ...previews]);
+    setProjectErrors((prev) => ({ ...prev, images: '' }));
     e.target.value = '';
   };
 
@@ -324,26 +394,100 @@ export default function ProjectsPage() {
   const handleSaveProject = async (e) => {
     e.preventDefault();
 
-    if (!stripRichText(projectForm.title)) {
-      toast.error('Please enter Project Name');
-      return;
-    }
+    const parsedHighlights = splitRichCommaList(projectForm.highlights);
+    const cleanResults = (Array.isArray(projectForm.results) ? projectForm.results : [])
+      .map((r) => String(r || '').trim())
+      .filter((r) => stripRichText(r).length > 0);
+    const pendingTech = splitRichCommaList(techStackDraft);
+    const cleanTechStack = [
+      ...(Array.isArray(projectForm.techStack) ? projectForm.techStack : []),
+      ...pendingTech,
+    ]
+      .map((t) => String(t || '').trim())
+      .filter((t) => stripRichText(t).length > 0);
+
+    const nextErrors = {};
+    const titleErr = validateProjectTitle(projectForm.title, 'Project name', 120);
+    if (titleErr) nextErrors.title = titleErr;
 
     if (!projectForm.category) {
-      toast.error('Please select a Category');
-      return;
+      nextErrors.category = 'Please select a Category';
     }
 
-    if (
-      stripRichText(projectForm.challenge).length < 5 &&
-      stripRichText(projectForm.solution).length < 5
-    ) {
-      toast.error('Please enter Challenge & Solution (at least 5 characters)');
-      return;
+    const highlightsErr = validateTagItems(parsedHighlights, 'Highlight badge', { requireWord: true });
+    if (highlightsErr) nextErrors.highlights = highlightsErr;
+
+    const challengeErr = validateReadableText(projectForm.challenge, 'Challenge', {
+      required: false,
+      minLen: 5,
+      maxLen: 1500,
+      requireWord: true,
+    });
+    if (challengeErr) nextErrors.challenge = challengeErr;
+
+    const solutionErr = validateReadableText(projectForm.solution, 'Solution', {
+      required: false,
+      minLen: 5,
+      maxLen: 1500,
+      requireWord: true,
+    });
+    if (solutionErr) nextErrors.solution = solutionErr;
+
+    const hasChallengeOrSolution =
+      !validateReadableText(projectForm.challenge, 'Challenge', {
+        required: true,
+        minLen: 5,
+        maxLen: 1500,
+        requireWord: true,
+      }) ||
+      !validateReadableText(projectForm.solution, 'Solution', {
+        required: true,
+        minLen: 5,
+        maxLen: 1500,
+        requireWord: true,
+      });
+
+    if (!hasChallengeOrSolution && !nextErrors.challenge && !nextErrors.solution) {
+      nextErrors.challenge = 'Please enter Challenge & Solution with words (at least 5 characters)';
     }
+
+    const resultsErr = validateTagItems(cleanResults, 'Result', {
+      requireWord: true,
+      maxItemLen: 300,
+    });
+    if (resultsErr) nextErrors.results = resultsErr;
+
+    const quoteErr = validateReadableText(projectForm.clientQuote, 'Client quote', {
+      required: false,
+      minLen: 5,
+      maxLen: 500,
+      requireWord: true,
+    });
+    if (quoteErr) nextErrors.clientQuote = quoteErr;
+
+    const techErr = validateTagItems(cleanTechStack, 'Tech stack', {
+      requireWord: false,
+      maxLen: 80,
+    });
+    if (techErr) nextErrors.techStack = techErr;
+
+    const ytErr = validateHttpUrl(projectForm.youtubeLink, 'YouTube Demo Link');
+    if (ytErr) nextErrors.youtubeLink = ytErr;
+
+    const liveErr = validateHttpUrl(projectForm.liveLink, 'Live Link');
+    if (liveErr) nextErrors.liveLink = liveErr;
+
+    const gitErr = validateHttpUrl(projectForm.githubLink, 'GitHub Link');
+    if (gitErr) nextErrors.githubLink = gitErr;
 
     if (existingImages.length + newImageFiles.length === 0) {
-      toast.error('Please upload at least 1 project image');
+      nextErrors.images = 'Please upload at least 1 project image';
+    }
+
+    setProjectErrors(nextErrors);
+    const firstError = Object.values(nextErrors)[0];
+    if (firstError) {
+      toast.error(firstError);
       return;
     }
 
@@ -354,31 +498,19 @@ export default function ProjectsPage() {
         .filter((s) => stripRichText(s).length > 0)
         .join('<br /><br />');
 
-      const cleanResults = (Array.isArray(projectForm.results) ? projectForm.results : [])
-        .map((r) => String(r || '').trim())
-        .filter((r) => stripRichText(r).length > 0);
-
-      const pendingTech = splitRichCommaList(techStackDraft);
-      const cleanTechStack = [
-        ...(Array.isArray(projectForm.techStack) ? projectForm.techStack : []),
-        ...pendingTech,
-      ]
-        .map((t) => String(t || '').trim())
-        .filter((t) => stripRichText(t).length > 0);
-
       const fd = new FormData();
       fd.append('title', projectForm.title);
       fd.append('category', projectForm.category);
-      fd.append('highlights', JSON.stringify(splitRichCommaList(projectForm.highlights)));
+      fd.append('highlights', JSON.stringify(parsedHighlights));
       fd.append('challenge', projectForm.challenge);
       fd.append('solution', projectForm.solution);
       fd.append('results', JSON.stringify(cleanResults));
       fd.append('clientQuote', projectForm.clientQuote);
       fd.append('description', combinedDesc);
       fd.append('techStack', JSON.stringify(cleanTechStack));
-      fd.append('youtubeLink', projectForm.youtubeLink);
-      fd.append('liveLink', projectForm.liveLink);
-      fd.append('githubLink', projectForm.githubLink);
+      fd.append('youtubeLink', projectForm.youtubeLink.trim());
+      fd.append('liveLink', projectForm.liveLink.trim());
+      fd.append('githubLink', projectForm.githubLink.trim());
       fd.append('isFeatured', String(projectForm.isFeatured));
 
       if (editingProject) {
@@ -1205,7 +1337,7 @@ export default function ProjectsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveCategory} className="flex flex-col flex-1 min-h-0">
+            <form onSubmit={handleSaveCategory} noValidate className="flex flex-col flex-1 min-h-0">
               <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1215,10 +1347,29 @@ export default function ProjectsPage() {
                     type="text"
                     required
                     value={catForm.name}
-                    onChange={(e) => setCatForm({ ...catForm, name: e.target.value })}
-                    placeholder="e.g., MERN Stack, WordPress, Shopify"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-500"
+                    onChange={(e) => handleCategoryNameInput(e.target.value)}
+                    onBlur={() => {
+                      if (catForm.name.trim()) {
+                        setCatErrors((prev) => ({
+                          ...prev,
+                          name: validateCategoryName(catForm.name) || '',
+                        }));
+                      }
+                    }}
+                    placeholder="e.g., MERN Stack, WordPress, Web3"
+                    className={`w-full px-3 py-2 rounded-xl border text-sm focus:outline-none ${
+                      catErrors.name
+                        ? 'border-red-400 focus:border-red-500 bg-red-50/30'
+                        : 'border-slate-300 focus:border-blue-500'
+                    }`}
                   />
+                  {catErrors.name ? (
+                    <p className="mt-1 text-[11px] font-medium text-red-600">{catErrors.name}</p>
+                  ) : (
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Letters &amp; numbers allowed with words (e.g., MERN Stack, Web3)
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1227,9 +1378,19 @@ export default function ProjectsPage() {
                   <textarea
                     rows={2}
                     value={catForm.description}
-                    onChange={(e) => setCatForm({ ...catForm, description: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-500"
+                    onChange={(e) => {
+                      setCatForm({ ...catForm, description: e.target.value });
+                      setCatErrors((prev) => ({ ...prev, description: '' }));
+                    }}
+                    className={`w-full px-3 py-2 rounded-xl border text-sm focus:outline-none ${
+                      catErrors.description
+                        ? 'border-red-400 focus:border-red-500 bg-red-50/30'
+                        : 'border-slate-300 focus:border-blue-500'
+                    }`}
                   />
+                  {catErrors.description && (
+                    <p className="mt-1 text-[11px] font-medium text-red-600">{catErrors.description}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1297,7 +1458,7 @@ export default function ProjectsPage() {
                 className="rounded-none border-x-0 border-t-0 border-b border-blue-100 shrink-0 px-5 sm:px-6"
               />
 
-              <form onSubmit={handleSaveProject} className="flex flex-col flex-1 min-h-0">
+              <form onSubmit={handleSaveProject} noValidate className="flex flex-col flex-1 min-h-0">
                 {/* Independently Scrollable Form Body */}
                 <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1307,12 +1468,39 @@ export default function ProjectsPage() {
                     </label>
                     <RichTextField
                       value={projectForm.title}
-                      onChange={(val) => setProjectForm({ ...projectForm, title: val })}
+                      onChange={(val) => {
+                        setProjectForm({ ...projectForm, title: val });
+                        const plain = stripRichText(val);
+                        setProjectErrors((prev) => {
+                          if (TITLE_INVALID_CHARS_REGEX.test(plain)) {
+                            return { ...prev, title: validateProjectTitle(val, 'Project name', 120) || '' };
+                          }
+                          if (prev.title) {
+                            return { ...prev, title: validateProjectTitle(val, 'Project name', 120) || '' };
+                          }
+                          return prev;
+                        });
+                      }}
+                      onBlurField={() => {
+                        if (stripRichText(projectForm.title)) {
+                          setProjectErrors((prev) => ({
+                            ...prev,
+                            title: validateProjectTitle(projectForm.title, 'Project name', 120) || '',
+                          }));
+                        }
+                      }}
                       label="Project Name"
-                      placeholder="e.g., FinFlow Billing SaaS"
+                      placeholder="e.g., FinFlow SaaS, iphone-15 Store"
                       defaultBold
-                      className="text-sm py-2"
+                      className={`text-sm py-2 ${projectErrors.title ? 'border-red-400' : ''}`}
                     />
+                    {projectErrors.title ? (
+                      <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.title}</p>
+                    ) : (
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        Letters &amp; numbers allowed with words (e.g., FinFlow SaaS, iphone-15)
+                      </p>
+                    )}
                   </div>
 
                 <div>
@@ -1320,7 +1508,10 @@ export default function ProjectsPage() {
                     <label className="text-xs font-semibold text-slate-700">Category *</label>
                     <button
                       type="button"
-                      onClick={() => setQuickCatOpen(!quickCatOpen)}
+                      onClick={() => {
+                        setQuickCatOpen(!quickCatOpen);
+                        setQuickCatError('');
+                      }}
                       className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer"
                     >
                       {quickCatOpen ? 'Cancel' : '+ Quick Add'}
@@ -1328,36 +1519,64 @@ export default function ProjectsPage() {
                   </div>
 
                   {quickCatOpen ? (
-                    <div className="flex gap-1.5">
-                      <input
-                        type="text"
-                        value={quickCatName}
-                        onChange={(e) => setQuickCatName(e.target.value)}
-                        placeholder="Category name"
-                        className="flex-1 px-2.5 py-2 rounded-xl border border-blue-300 text-sm"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleQuickCreateCategory}
-                        className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
-                      >
-                        <Check className="w-4 h-4" />
-                      </button>
+                    <div>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          value={quickCatName}
+                          onChange={(e) => handleQuickCatNameInput(e.target.value)}
+                          onBlur={() => {
+                            if (quickCatName.trim()) {
+                              setQuickCatError(validateCategoryName(quickCatName) || '');
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleQuickCreateCategory();
+                            }
+                          }}
+                          placeholder="e.g., MERN Stack, Web3"
+                          className={`flex-1 px-2.5 py-2 rounded-xl border text-sm focus:outline-none ${
+                            quickCatError ? 'border-red-400 bg-red-50/30' : 'border-blue-300'
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          onClick={handleQuickCreateCategory}
+                          className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          <Check className="w-4 h-4" />
+                        </button>
+                      </div>
+                      {quickCatError && (
+                        <p className="mt-1 text-[11px] font-medium text-red-600">{quickCatError}</p>
+                      )}
                     </div>
                   ) : (
-                    <select
-                      required
-                      value={projectForm.category}
-                      onChange={(e) => setProjectForm({ ...projectForm, category: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-                    >
-                      <option value="">Select category</option>
-                      {categories.map((cat) => (
-                        <option key={cat._id} value={cat._id}>
-                          {cat.name}
-                        </option>
-                      ))}
-                    </select>
+                    <div>
+                      <select
+                        required
+                        value={projectForm.category}
+                        onChange={(e) => {
+                          setProjectForm({ ...projectForm, category: e.target.value });
+                          setProjectErrors((prev) => ({ ...prev, category: '' }));
+                        }}
+                        className={`w-full px-3 py-2 rounded-xl border text-sm bg-white ${
+                          projectErrors.category ? 'border-red-400' : 'border-slate-300'
+                        }`}
+                      >
+                        <option value="">Select category</option>
+                        {categories.map((cat) => (
+                          <option key={cat._id} value={cat._id}>
+                            {cat.name}
+                          </option>
+                        ))}
+                      </select>
+                      {projectErrors.category && (
+                        <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.category}</p>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
@@ -1368,11 +1587,17 @@ export default function ProjectsPage() {
                 </label>
                 <RichCommaField
                   value={projectForm.highlights}
-                  onChange={(val) => setProjectForm({ ...projectForm, highlights: val })}
+                  onChange={(val) => {
+                    setProjectForm({ ...projectForm, highlights: val });
+                    setProjectErrors((prev) => ({ ...prev, highlights: '' }));
+                  }}
                   label="Highlight Badges"
                   placeholder="e.g., E-commerce, Shark Tank India, 50,000+ Customers"
-                  className="text-sm py-2"
+                  className={`text-sm py-2 ${projectErrors.highlights ? 'border-red-400' : ''}`}
                 />
+                {projectErrors.highlights && (
+                  <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.highlights}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1382,13 +1607,19 @@ export default function ProjectsPage() {
                   </label>
                   <RichTextField
                     value={projectForm.challenge}
-                    onChange={(val) => setProjectForm({ ...projectForm, challenge: val })}
+                    onChange={(val) => {
+                      setProjectForm({ ...projectForm, challenge: val });
+                      setProjectErrors((prev) => ({ ...prev, challenge: '' }));
+                    }}
                     label="Challenge"
                     placeholder="Client problem or business requirement..."
                     multiline
                     minHeightClass="min-h-[84px]"
-                    className="text-sm py-2"
+                    className={`text-sm py-2 ${projectErrors.challenge ? 'border-red-400' : ''}`}
                   />
+                  {projectErrors.challenge && (
+                    <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.challenge}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1396,13 +1627,19 @@ export default function ProjectsPage() {
                   </label>
                   <RichTextField
                     value={projectForm.solution}
-                    onChange={(val) => setProjectForm({ ...projectForm, solution: val })}
+                    onChange={(val) => {
+                      setProjectForm({ ...projectForm, solution: val });
+                      setProjectErrors((prev) => ({ ...prev, solution: '' }));
+                    }}
                     label="Solution"
                     placeholder="Architecture, key features & approach built..."
                     multiline
                     minHeightClass="min-h-[84px]"
-                    className="text-sm py-2"
+                    className={`text-sm py-2 ${projectErrors.solution ? 'border-red-400' : ''}`}
                   />
+                  {projectErrors.solution && (
+                    <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.solution}</p>
+                  )}
                 </div>
               </div>
 
@@ -1412,11 +1649,17 @@ export default function ProjectsPage() {
                 </label>
                 <RichBulletListField
                   items={projectForm.results}
-                  onChange={(items) => setProjectForm({ ...projectForm, results: items })}
+                  onChange={(items) => {
+                    setProjectForm({ ...projectForm, results: items });
+                    setProjectErrors((prev) => ({ ...prev, results: '' }));
+                  }}
                   labelPrefix="Result"
                   placeholder="Type outcome bullet and press Enter..."
                   addButtonLabel="Add Result Bullet"
                 />
+                {projectErrors.results && (
+                  <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.results}</p>
+                )}
               </div>
 
               <div>
@@ -1425,11 +1668,17 @@ export default function ProjectsPage() {
                 </label>
                 <RichTextField
                   value={projectForm.clientQuote}
-                  onChange={(val) => setProjectForm({ ...projectForm, clientQuote: val })}
+                  onChange={(val) => {
+                    setProjectForm({ ...projectForm, clientQuote: val });
+                    setProjectErrors((prev) => ({ ...prev, clientQuote: '' }));
+                  }}
                   label="Client Quote"
                   placeholder="Optional short client feedback quote shown at bottom of case study..."
-                  className="text-sm py-2"
+                  className={`text-sm py-2 ${projectErrors.clientQuote ? 'border-red-400' : ''}`}
                 />
+                {projectErrors.clientQuote && (
+                  <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.clientQuote}</p>
+                )}
               </div>
 
               <div>
@@ -1443,12 +1692,22 @@ export default function ProjectsPage() {
                 </div>
                 <RichTagListField
                   items={projectForm.techStack}
-                  onChange={(items) => setProjectForm({ ...projectForm, techStack: items })}
+                  onChange={(items) => {
+                    setProjectForm({ ...projectForm, techStack: items });
+                    setProjectErrors((prev) => ({ ...prev, techStack: '' }));
+                  }}
                   draft={techStackDraft}
-                  onDraftChange={setTechStackDraft}
+                  onDraftChange={(val) => {
+                    setTechStackDraft(val);
+                    setProjectErrors((prev) => ({ ...prev, techStack: '' }));
+                  }}
+                  validateItem={(item) => validateTagItem(item, 'Tech stack', { requireWord: false, maxLen: 80 })}
                   label="Tech Stack"
                   placeholder="e.g., AWS (EC2, S3) — press Enter or paste comma-separated list"
                 />
+                {projectErrors.techStack && (
+                  <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.techStack}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1459,12 +1718,18 @@ export default function ProjectsPage() {
                   <input
                     type="url"
                     value={projectForm.youtubeLink}
-                    onChange={(e) =>
-                      setProjectForm({ ...projectForm, youtubeLink: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setProjectForm({ ...projectForm, youtubeLink: e.target.value });
+                      setProjectErrors((prev) => ({ ...prev, youtubeLink: '' }));
+                    }}
                     placeholder="https://www.youtube.com/watch?v=..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                    className={`w-full px-3 py-2 rounded-xl border text-sm ${
+                      projectErrors.youtubeLink ? 'border-red-400 bg-red-50/30' : 'border-slate-300'
+                    }`}
                   />
+                  {projectErrors.youtubeLink && (
+                    <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.youtubeLink}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1473,12 +1738,18 @@ export default function ProjectsPage() {
                   <input
                     type="url"
                     value={projectForm.liveLink}
-                    onChange={(e) =>
-                      setProjectForm({ ...projectForm, liveLink: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setProjectForm({ ...projectForm, liveLink: e.target.value });
+                      setProjectErrors((prev) => ({ ...prev, liveLink: '' }));
+                    }}
                     placeholder="https://your-live-project.com"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                    className={`w-full px-3 py-2 rounded-xl border text-sm ${
+                      projectErrors.liveLink ? 'border-red-400 bg-red-50/30' : 'border-slate-300'
+                    }`}
                   />
+                  {projectErrors.liveLink && (
+                    <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.liveLink}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -1487,12 +1758,18 @@ export default function ProjectsPage() {
                   <input
                     type="url"
                     value={projectForm.githubLink}
-                    onChange={(e) =>
-                      setProjectForm({ ...projectForm, githubLink: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setProjectForm({ ...projectForm, githubLink: e.target.value });
+                      setProjectErrors((prev) => ({ ...prev, githubLink: '' }));
+                    }}
                     placeholder="https://github.com/username/repo"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                    className={`w-full px-3 py-2 rounded-xl border text-sm ${
+                      projectErrors.githubLink ? 'border-red-400 bg-red-50/30' : 'border-slate-300'
+                    }`}
                   />
+                  {projectErrors.githubLink && (
+                    <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.githubLink}</p>
+                  )}
                 </div>
               </div>
 
@@ -1550,8 +1827,14 @@ export default function ProjectsPage() {
                   </div>
                 )}
 
-                <label className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-blue-200 bg-[#F7FAFF] hover:bg-blue-50 text-xs font-semibold text-blue-700 cursor-pointer">
-                  <Upload className="w-4 h-4 text-blue-600" />
+                <label
+                  className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed text-xs font-semibold cursor-pointer ${
+                    projectErrors.images
+                      ? 'border-red-400 bg-red-50/40 text-red-700'
+                      : 'border-blue-200 bg-[#F7FAFF] hover:bg-blue-50 text-blue-700'
+                  }`}
+                >
+                  <Upload className={`w-4 h-4 ${projectErrors.images ? 'text-red-500' : 'text-blue-600'}`} />
                   <span>Choose One or Multiple Screenshots (Uploads to Cloudinary)</span>
                   <input
                     type="file"
@@ -1561,6 +1844,9 @@ export default function ProjectsPage() {
                     className="hidden"
                   />
                 </label>
+                {projectErrors.images && (
+                  <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.images}</p>
+                )}
               </div>
 
               <div className="pt-2 border-t border-slate-100">

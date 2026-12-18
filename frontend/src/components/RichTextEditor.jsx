@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Bold, Eraser, Highlighter, Plus, Type, X } from 'lucide-react';
+import toast from 'react-hot-toast';
 import {
   FONT_OPTIONS,
   FONT_SIZE_OPTIONS,
@@ -622,6 +623,7 @@ export function RichTextField({
   onBackspaceAtStart,
   onPasteLines,
   onFocusField,
+  onBlurField,
   editorRef = null,
 }) {
   const ctx = useContext(RichTextContext);
@@ -717,7 +719,10 @@ export function RichTextField({
         contentEditable
         suppressContentEditableWarning
         onFocus={handleFocus}
-        onBlur={() => setFocused(false)}
+        onBlur={() => {
+          setFocused(false);
+          onBlurField?.();
+        }}
         onInput={() => {
           syncOut();
           ctx?.captureSelection(idRef.current);
@@ -727,7 +732,7 @@ export function RichTextField({
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
         className={`${
-          asBlock ? 'block w-full' : 'inline-block min-w-[10px]'
+          asBlock ? 'block w-full' : isEmpty ? 'inline-block min-w-[16px]' : 'inline'
         } outline-none rounded-xs transition-colors cursor-text ${
           focused
             ? 'ring-2 ring-blue-400/80 bg-blue-400/10'
@@ -760,7 +765,10 @@ export function RichTextField({
         contentEditable
         suppressContentEditableWarning
         onFocus={handleFocus}
-        onBlur={() => setFocused(false)}
+        onBlur={() => {
+          setFocused(false);
+          onBlurField?.();
+        }}
         onInput={() => {
           syncOut();
           ctx?.captureSelection(idRef.current);
@@ -931,6 +939,7 @@ export function RichTagListField({
   onDraftChange,
   label = 'Tags',
   placeholder = 'Type item & press Enter, or paste comma-separated list...',
+  validateItem = null,
 }) {
   const tags = Array.isArray(items) ? items : [];
   const draftElRef = useRef(null);
@@ -941,6 +950,15 @@ export function RichTagListField({
       : draft;
     const parsed = splitRichCommaList(raw);
     if (parsed.length === 0) return;
+    if (validateItem) {
+      for (const item of parsed) {
+        const err = validateItem(item);
+        if (err) {
+          toast.error(err);
+          return;
+        }
+      }
+    }
     onChange([...tags, ...parsed]);
     if (draftElRef.current) {
       draftElRef.current.innerHTML = '';

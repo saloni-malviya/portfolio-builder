@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   RotateCcw,
   CheckSquare,
@@ -9,6 +10,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { hasRichHtmlTags, splitRichCommaList, stripRichText } from '../utils/richText';
+import { TITLE_INVALID_CHARS_REGEX, validateProjectTitle } from '../utils/validation';
 
 const PRESET_COLORS = ['#0066CC', '#0B63CE', '#1D4ED8', '#0284C7', '#0F766E', '#334155'];
 
@@ -65,6 +67,7 @@ export default function TemplateEditorSidebar({
   templateData,
   setTemplateData,
 }) {
+  const [titleHint, setTitleHint] = useState('');
   const currentIdx = Math.max(0, EDITOR_SECTIONS.findIndex((s) => s.id === activeTab));
   const currentSection = EDITOR_SECTIONS[currentIdx] || EDITOR_SECTIONS[0];
 
@@ -220,9 +223,29 @@ export default function TemplateEditorSidebar({
               <input
                 type="text"
                 value={portfolioTitle}
-                onChange={(e) => setPortfolioTitle(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium"
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPortfolioTitle(val);
+                  if (TITLE_INVALID_CHARS_REGEX.test(val)) {
+                    setTitleHint(validateProjectTitle(val, 'Portfolio title', 140) || '');
+                  } else if (titleHint) {
+                    setTitleHint(validateProjectTitle(val, 'Portfolio title', 140) || '');
+                  }
+                }}
+                onBlur={() => {
+                  if (portfolioTitle.trim()) {
+                    setTitleHint(validateProjectTitle(portfolioTitle, 'Portfolio title', 140) || '');
+                  } else {
+                    setTitleHint('');
+                  }
+                }}
+                className={`w-full px-3 py-2 rounded-xl border text-xs font-medium ${
+                  titleHint ? 'border-red-400 bg-red-50/30' : 'border-slate-200'
+                }`}
               />
+              {titleHint && (
+                <p className="mt-1 text-[11px] font-medium text-red-600">{titleHint}</p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
