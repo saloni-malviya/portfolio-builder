@@ -45,10 +45,7 @@ const autoSeedIfEmpty = async () => {
   const needsTemplateUpgrade =
     !existingTemplate ||
     existingTemplate.companyName === 'Nexora Digital Labs' ||
-    existingTemplate.fontScale === undefined ||
-    !String(existingTemplate.aboutDescription || '').includes('==14 years of proven excellence==') ||
-    !Array.isArray(existingTemplate.testimonials) ||
-    existingTemplate.testimonials.length === 0;
+    existingTemplate.fontScale === undefined;
 
   if (needsTemplateUpgrade) {
     const freshDoc = new TemplateConfig({ key: 'default' }).toObject();

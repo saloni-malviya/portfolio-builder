@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { categoryApi, portfolioApi, projectApi } from '../api/services';
+import { categoryApi, portfolioApi, projectApi, templateApi } from '../api/services';
 import PortfolioTemplate from '../components/PortfolioTemplate';
 import ResponsiveA4Preview from '../components/ResponsiveA4Preview';
 import TemplateEditorSidebar from '../components/TemplateEditorSidebar';
@@ -53,6 +53,7 @@ export default function GeneratorPage() {
   // Preview Step Modal state (opens when user clicks "Generate Portfolio")
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [saveAsCompanyDefault, setSaveAsCompanyDefault] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -245,6 +246,13 @@ export default function GeneratorPage() {
       validateReadableText(templateData?.companyName, 'Company name', { required: true, minLen: 2, maxLen: 200 }) ||
       validateReadableText(templateData?.coverTitle, 'Cover heading', { required: true, minLen: 2, maxLen: 200 }) ||
       validateReadableText(templateData?.aboutTitle, 'Executive Summary heading', { required: true, minLen: 2, maxLen: 200 }) ||
+      (saveAsCompanyDefault
+        ? validateReadableText(templateData?.aboutDescription, 'Executive Summary description', {
+            required: true,
+            minLen: 5,
+            maxLen: 2500,
+          })
+        : null) ||
       validateReadableText(templateData?.page3Heading, 'Projects section heading', { required: true, minLen: 2, maxLen: 200 }) ||
       validateReadableText(templateData?.countLabel, 'Project count label', { required: true, minLen: 2, maxLen: 120 }) ||
       validateEmailAddress(templateData?.companyEmail, 'Company email') ||
@@ -277,17 +285,27 @@ export default function GeneratorPage() {
       templateData,
     };
 
+    let saved;
     if (portfolioId || savedPortfolio?._id) {
       const targetId = portfolioId || savedPortfolio._id;
       const res = await portfolioApi.update(targetId, payload);
       setSavedPortfolio(res.data);
-      return res.data;
+      saved = res.data;
+    } else {
+      const res = await portfolioApi.create(payload);
+      setSavedPortfolio(res.data);
+      navigate(`/generator/${res.data._id}`, { replace: true });
+      saved = res.data;
     }
 
-    const res = await portfolioApi.create(payload);
-    setSavedPortfolio(res.data);
-    navigate(`/generator/${res.data._id}`, { replace: true });
-    return res.data;
+    if (saveAsCompanyDefault && templateData) {
+      const { _id, key, createdAt, updatedAt, ...cleanDefault } = templateData;
+      await templateApi.updateDefault(cleanDefault);
+      setSaveAsCompanyDefault(false);
+      toast.success('Company Default Template updated for future portfolios!');
+    }
+
+    return saved;
   };
 
   const handleOpenGeneratePreview = () => {
@@ -296,6 +314,7 @@ export default function GeneratorPage() {
       return;
     }
     setCopiedLink(false);
+    setSaveAsCompanyDefault(false);
     setShowPreviewModal(true);
   };
 
@@ -554,8 +573,8 @@ export default function GeneratorPage() {
           {/* Bottom Sticky Action Bar */}
           <div className="bg-white border-t border-blue-100 px-3 sm:px-6 py-3 sm:py-3.5 shrink-0 shadow-lg">
             <div className="max-w-5xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              {/* Public URL display once generated */}
-              <div className="flex-1 min-w-0">
+              {/* Public URL display + Company Default option */}
+              <div className="flex-1 min-w-0 space-y-1.5">
                 {currentShareUrl ? (
                   <div className="flex items-center gap-2 bg-[#F4F8FF] border border-blue-200 rounded-xl px-3 py-1.5 max-w-full lg:max-w-md">
                     <Link2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
@@ -572,10 +591,19 @@ export default function GeneratorPage() {
                     </a>
                   </div>
                 ) : (
-                  <span className="text-xs text-slate-500 hidden sm:inline">
+                  <span className="text-xs text-slate-500 hidden sm:inline block">
                     Tip: Click &ldquo;Generate &amp; Copy Link&rdquo; to publish a shareable public URL.
                   </span>
                 )}
+                <label className="inline-flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={saveAsCompanyDefault}
+                    onChange={(e) => setSaveAsCompanyDefault(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                  />
+                  <span>Also update Company Default Template for future portfolios</span>
+                </label>
               </div>
 
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
