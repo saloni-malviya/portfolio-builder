@@ -8,10 +8,11 @@ const getDefaultTemplate = async () => {
   return config;
 };
 
-const updateDefaultTemplate = async (payload) => {
+const updateDefaultTemplate = async (payload = {}) => {
+  const { _id, key, createdAt, updatedAt, ...cleanPayload } = payload;
   const config = await TemplateConfig.findOneAndUpdate(
     { key: 'default' },
-    { $set: payload },
+    { $set: cleanPayload },
     { new: true, upsert: true, runValidators: true }
   );
   return config;
