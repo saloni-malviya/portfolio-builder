@@ -11,7 +11,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { resolveAssetUrl } from '../utils/url';
-import { formatRichHtml, stripRichText } from '../utils/richText';
+import { extractBlockSpacingStyle, formatRichHtml, stripRichText } from '../utils/richText';
 import { RichTextField } from './RichTextEditor';
 
 const PDF_FONT_STYLE = {
@@ -38,7 +38,7 @@ const darkenHex = (hex = '#0066CC', amount = 0.28) => {
 
 function RichText({ text = '', multiline = true }) {
   const html = formatRichHtml(text, { multiline });
-  return <span dangerouslySetInnerHTML={{ __html: html }} />;
+  return <span className={multiline ? 'whitespace-pre-line' : ''} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 function InlineText({
@@ -47,6 +47,7 @@ function InlineText({
   editMode = false,
   multiline = true,
   asBlock = false,
+  preserveInline = false,
   label = 'Text',
   defaultBold = false,
   onFocusSection,
@@ -60,6 +61,7 @@ function InlineText({
     <RichTextField
       inlineCanvas
       asBlock={asBlock}
+      preserveInline={preserveInline}
       value={value ?? ''}
       onChange={onChange}
       label={label}
@@ -250,7 +252,7 @@ function PageFooter({
           value={footerLabel || 'Web Development Portfolio'}
           onChange={onUpdateFooterLabel}
           editMode={editMode}
-          multiline={false}
+          multiline
           label="Footer Label"
           onFocusSection={onFocusSection}
         />
@@ -280,7 +282,7 @@ function SectionHeading({
           value={title}
           onChange={onChange}
           editMode={editMode}
-          multiline={false}
+          multiline
           label={label}
           defaultBold
           onFocusSection={onFocusSection}
@@ -443,7 +445,7 @@ export default function PortfolioTemplate({
                 value={companyTitleDisplay}
                 onChange={onUpdateField ? (val) => onUpdateField('coverTitle', val) : undefined}
                 editMode={editMode}
-                multiline={false}
+                multiline
                 label="Cover Heading"
                 defaultBold
                 onFocusSection={() => onSelectSection?.('cover')}
@@ -454,7 +456,7 @@ export default function PortfolioTemplate({
                 value={templateData.coverSubtitle || templateData.companyTagline}
                 onChange={onUpdateField ? (val) => onUpdateField('coverSubtitle', val) : undefined}
                 editMode={editMode}
-                multiline={false}
+                multiline
                 label="Cover Tagline"
                 onFocusSection={() => onSelectSection?.('cover')}
               />
@@ -477,7 +479,7 @@ export default function PortfolioTemplate({
                     value={stat.value}
                     onChange={onUpdateListItem ? (val) => onUpdateListItem('stats', idx, 'value', val) : undefined}
                     editMode={editMode}
-                    multiline={false}
+                    multiline
                     label={`Cover Stat ${idx + 1} Value`}
                     defaultBold
                     onFocusSection={() => onSelectSection?.('cover')}
@@ -488,7 +490,7 @@ export default function PortfolioTemplate({
                     value={stat.label}
                     onChange={onUpdateListItem ? (val) => onUpdateListItem('stats', idx, 'label', val) : undefined}
                     editMode={editMode}
-                    multiline={false}
+                    multiline
                     label={`Cover Stat ${idx + 1} Label`}
                     onFocusSection={() => onSelectSection?.('cover')}
                   />
@@ -510,7 +512,7 @@ export default function PortfolioTemplate({
                 value={templateData.companyName}
                 onChange={onUpdateField ? (val) => onUpdateField('companyName', val) : undefined}
                 editMode={editMode}
-                multiline={false}
+                multiline
                 label="Company Name"
                 defaultBold
                 onFocusSection={() => onSelectSection?.('cover')}
@@ -521,7 +523,7 @@ export default function PortfolioTemplate({
                 value={templateData.companyLocation}
                 onChange={onUpdateField ? (val) => onUpdateField('companyLocation', val) : undefined}
                 editMode={editMode}
-                multiline={false}
+                multiline
                 label="Office Location"
                 onFocusSection={() => onSelectSection?.('cover')}
               />
@@ -534,7 +536,7 @@ export default function PortfolioTemplate({
                     value={templateData.companyPhone}
                     onChange={onUpdateField ? (val) => onUpdateField('companyPhone', val) : undefined}
                     editMode={editMode}
-                    multiline={false}
+                    multiline
                     label="Phone"
                     onFocusSection={() => onSelectSection?.('cover')}
                   />
@@ -550,7 +552,7 @@ export default function PortfolioTemplate({
                     value={templateData.companyEmail}
                     onChange={onUpdateField ? (val) => onUpdateField('companyEmail', val) : undefined}
                     editMode={editMode}
-                    multiline={false}
+                    multiline
                     label="Email"
                     onFocusSection={() => onSelectSection?.('cover')}
                   />
@@ -564,7 +566,7 @@ export default function PortfolioTemplate({
                   value={templateData.companyWebsite}
                   onChange={onUpdateField ? (val) => onUpdateField('companyWebsite', val) : undefined}
                   editMode={editMode}
-                  multiline={false}
+                  multiline
                   label="Website"
                   onFocusSection={() => onSelectSection?.('cover')}
                 />
@@ -575,7 +577,7 @@ export default function PortfolioTemplate({
       </section>
 
       {/* ==================== PAGE 2: EXECUTIVE SUMMARY ==================== */}
-      <section ref={summaryRef} className="a4-page scroll-mt-24 px-13 py-11">
+      <section ref={summaryRef} className="a4-page scroll-mt-24 px-13 py-12">
         <div className="flex-1">
           <EditableRegion
             editMode={editMode}
@@ -594,8 +596,8 @@ export default function PortfolioTemplate({
             />
 
             <div
-              className="bg-[#F8FAFC] border-l-4 rounded-r-lg px-6 py-5 space-y-4 text-slate-700 leading-[1.6]"
-              style={{ borderLeftColor: accent, ...sz(15) }}
+              className="bg-[#F8FAFC] border-l-4 rounded-r-lg px-6 py-8 space-y-5 text-slate-700 leading-[1.7]"
+              style={{ borderLeftColor: accent, ...sz(16) }}
             >
               <p>
                 <InlineText
@@ -621,19 +623,19 @@ export default function PortfolioTemplate({
               )}
             </div>
 
-            <div className="mt-7">
-              <h3 className="font-bold text-slate-900 mb-2" style={sz(18)}>
+            <div className="mt-8">
+              <h3 className="font-bold text-slate-900 mb-2.5" style={sz(19.5)}>
                 <InlineText
                   value={templateData.missionTitle || 'Our Mission'}
                   onChange={onUpdateField ? (val) => onUpdateField('missionTitle', val) : undefined}
                   editMode={editMode}
-                  multiline={false}
+                  multiline
                   label="Mission Heading"
                   defaultBold
                   onFocusSection={() => onSelectSection?.('summary')}
                 />
               </h3>
-              <p className="text-slate-700 leading-[1.6]" style={sz(13.5)}>
+              <p className="text-slate-700 leading-[1.7]" style={sz(14)}>
                 <InlineText
                   value={templateData.missionDescription}
                   onChange={onUpdateField ? (val) => onUpdateField('missionDescription', val) : undefined}
@@ -650,31 +652,31 @@ export default function PortfolioTemplate({
             editMode={editMode}
             label="Summary Cards"
             onEdit={() => onSelectSection?.('summary')}
-            className="mt-7 grid grid-cols-3 gap-5"
+            className="mt-12 grid grid-cols-3 gap-5"
           >
             {(templateData.summaryStats || []).slice(0, 3).map((stat, idx) => (
               <div
                 key={idx}
-                className="rounded-xl py-9 px-4 text-center text-white shadow-xs"
+                className="rounded-xl py-12 px-4 text-center text-white shadow-xs"
                 style={{ background: blueGradient }}
               >
-                <div className="font-extrabold leading-none" style={sz(40)}>
+                <div className="font-extrabold leading-none" style={sz(41.5)}>
                   <InlineText
                     value={stat.value}
                     onChange={onUpdateListItem ? (val) => onUpdateListItem('summaryStats', idx, 'value', val) : undefined}
                     editMode={editMode}
-                    multiline={false}
+                    multiline
                     label={`Summary Card ${idx + 1} Value`}
                     defaultBold
                     onFocusSection={() => onSelectSection?.('summary')}
                   />
                 </div>
-                <div className="font-normal text-blue-50 mt-3" style={sz(13)}>
+                <div className="font-normal text-blue-50 mt-4" style={sz(14)}>
                   <InlineText
                     value={stat.label}
                     onChange={onUpdateListItem ? (val) => onUpdateListItem('summaryStats', idx, 'label', val) : undefined}
                     editMode={editMode}
-                    multiline={false}
+                    multiline
                     label={`Summary Card ${idx + 1} Label`}
                     onFocusSection={() => onSelectSection?.('summary')}
                   />
@@ -687,24 +689,24 @@ export default function PortfolioTemplate({
             editMode={editMode}
             label="Key Achievements"
             onEdit={() => onSelectSection?.('summary')}
-            className="mt-7"
+            className="mt-12"
           >
-            <h3 className="font-bold text-slate-900 mb-3" style={sz(18)}>
+            <h3 className="font-bold text-slate-900 mb-5" style={sz(19.5)}>
               <InlineText
                 value={templateData.achievementsTitle || 'Key Achievements'}
                 onChange={onUpdateField ? (val) => onUpdateField('achievementsTitle', val) : undefined}
                 editMode={editMode}
-                multiline={false}
+                multiline
                 label="Achievements Heading"
                 defaultBold
                 onFocusSection={() => onSelectSection?.('summary')}
               />
             </h3>
-            <ul className="space-y-2.5">
+            <ul className="space-y-5">
               {(templateData.achievements || []).map((item, idx) => {
                 if (!hasText(item)) return null;
                 return (
-                  <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(13.5)}>
+                  <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(14)}>
                     <span
                       className="w-1.5 h-1.5 rounded-[1px] mt-2 shrink-0"
                       style={{ backgroundColor: accent }}
@@ -714,7 +716,7 @@ export default function PortfolioTemplate({
                         value={item}
                         onChange={onUpdateArrayItem ? (val) => onUpdateArrayItem('achievements', idx, val) : undefined}
                         editMode={editMode}
-                        multiline={false}
+                        multiline
                         asBlock
                         label={`Achievement ${idx + 1}`}
                         onFocusSection={() => onSelectSection?.('summary')}
@@ -729,7 +731,7 @@ export default function PortfolioTemplate({
       </section>
 
       {/* ==================== PAGE 3: TECHNOLOGY STACK ==================== */}
-      <section ref={techRef} className="a4-page scroll-mt-24 px-13 py-8">
+      <section ref={techRef} className="a4-page scroll-mt-24 px-13 py-10">
         <EditableRegion
           editMode={editMode}
           label="Technology Stack"
@@ -746,7 +748,7 @@ export default function PortfolioTemplate({
             label="Page 3 Heading"
             onFocusSection={() => onSelectSection?.('tech')}
           />
-          <p className="text-slate-700 mb-4 leading-snug" style={sz(13.5)}>
+          <p className="text-slate-700 mb-5 leading-relaxed" style={sz(14)}>
             <InlineText
               value={templateData.techStackSubtitle}
               onChange={onUpdateField ? (val) => onUpdateField('techStackSubtitle', val) : undefined}
@@ -757,27 +759,27 @@ export default function PortfolioTemplate({
             />
           </p>
 
-          <div className="space-y-3.5">
+          <div className="space-y-5">
             {(templateData.techGroups || []).map((group, idx) => (
               <div key={idx}>
-                <h3 className="font-bold text-slate-900 mb-2" style={sz(15.5)}>
+                <h3 className="font-bold text-slate-900 mb-2.5" style={sz(17.5)}>
                   <InlineText
                     value={group.category}
                     onChange={onUpdateListItem ? (val) => onUpdateListItem('techGroups', idx, 'category', val) : undefined}
                     editMode={editMode}
-                    multiline={false}
+                    multiline
                     label={`Tech Group ${idx + 1}`}
                     defaultBold
                     onFocusSection={() => onSelectSection?.('tech')}
                   />
                 </h3>
-                <div className="grid grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-4 gap-3">
                   {(group.items || []).map((tech, tIdx) => {
                     if (!hasText(tech)) return null;
                     return (
                       <div
                         key={tIdx}
-                        className="rounded-lg bg-[#F8FAFC] border border-slate-200 py-2.5 px-2 text-center font-normal text-slate-700 truncate"
+                        className="rounded-lg bg-[#F8FAFC] border border-slate-200 py-3 px-2 text-center font-normal text-slate-700 truncate"
                         style={sz(12.5)}
                       >
                         <InlineText
@@ -792,7 +794,7 @@ export default function PortfolioTemplate({
                               : undefined
                           }
                           editMode={editMode}
-                          multiline={false}
+                          multiline
                           label={`Tech Badge`}
                           onFocusSection={() => onSelectSection?.('tech')}
                         />
@@ -804,23 +806,23 @@ export default function PortfolioTemplate({
             ))}
           </div>
 
-          <div className="mt-5">
-            <h3 className="font-bold mb-2.5" style={{ color: accent, ...sz(18) }}>
+          <div className="mt-7">
+            <h3 className="font-bold mb-3.5" style={{ color: accent, ...sz(19.5) }}>
               <InlineText
                 value={templateData.specializedSkillsTitle || 'Specialized Skills'}
                 onChange={onUpdateField ? (val) => onUpdateField('specializedSkillsTitle', val) : undefined}
                 editMode={editMode}
-                multiline={false}
+                multiline
                 label="Specialized Skills Heading"
                 defaultBold
                 onFocusSection={() => onSelectSection?.('tech')}
               />
             </h3>
-            <ul className="space-y-2">
+            <ul className="space-y-3.5">
               {(templateData.specializedSkills || []).map((skill, idx) => {
                 if (!hasText(skill)) return null;
                 return (
-                  <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(13)}>
+                  <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(14)}>
                     <span
                       className="w-1.5 h-1.5 rounded-[1px] mt-1.5 shrink-0"
                       style={{ backgroundColor: accent }}
@@ -830,7 +832,7 @@ export default function PortfolioTemplate({
                         value={skill}
                         onChange={onUpdateArrayItem ? (val) => onUpdateArrayItem('specializedSkills', idx, val) : undefined}
                         editMode={editMode}
-                        multiline={false}
+                        multiline
                         asBlock
                         label={`Specialized Skill ${idx + 1}`}
                         onFocusSection={() => onSelectSection?.('tech')}
@@ -875,7 +877,7 @@ export default function PortfolioTemplate({
                       value={srv.title}
                       onChange={onUpdateListItem ? (val) => onUpdateListItem('services', idx, 'title', val) : undefined}
                       editMode={editMode}
-                      multiline={false}
+                      multiline
                       label={`Service ${idx + 1} Title`}
                       defaultBold
                       onFocusSection={() => onSelectSection?.('services')}
@@ -901,7 +903,7 @@ export default function PortfolioTemplate({
                                     : undefined
                                 }
                                 editMode={editMode}
-                                multiline={false}
+                                multiline
                                 asBlock
                                 label={`Service ${idx + 1} Bullet ${bIdx + 1}`}
                                 onFocusSection={() => onSelectSection?.('services')}
@@ -926,12 +928,12 @@ export default function PortfolioTemplate({
                 </div>
 
                 {(editMode || hasText(srv.techNote)) && (
-                  <div className="mt-3 pt-2 font-bold leading-snug" style={{ color: accent, ...sz(13.5) }}>
+                  <div className="mt-3 pt-2 font-bold leading-snug" style={{ color: accent, ...sz(16) }}>
                     <InlineText
                       value={srv.techNote}
                       onChange={onUpdateListItem ? (val) => onUpdateListItem('services', idx, 'techNote', val) : undefined}
                       editMode={editMode}
-                      multiline={false}
+                      multiline
                       asBlock
                       label={`Service ${idx + 1} Tech Note`}
                       defaultBold
@@ -963,6 +965,8 @@ export default function PortfolioTemplate({
         const imgUrls = getProjectImageUrls(project);
         const challengeText = project?.challenge || project?.description || '';
         const solutionText = project?.solution || '';
+        const techCount = (project?.techStack || []).filter(hasText).length;
+        const isDenseCard = techCount > 12;
         const highlights =
           project?.highlights && project.highlights.length > 0
             ? project.highlights
@@ -976,7 +980,7 @@ export default function PortfolioTemplate({
             ref={isFirstProjectPage ? projectsRef : undefined}
             className="a4-page scroll-mt-24 px-13 py-8"
           >
-            <div className="flex-1 flex flex-col">
+            <div className={`flex-1 flex flex-col ${isFirstProjectPage ? 'pb-4' : ''}`}>
               {isFirstProjectPage && (
                 <EditableRegion
                   editMode={editMode}
@@ -1008,8 +1012,13 @@ export default function PortfolioTemplate({
                   editMode={editMode}
                   label={`Project ${idx + 1}`}
                   onEdit={() => onSelectSection?.('projects')}
+                  className="flex-1 flex flex-col"
                 >
-                  <div className="rounded-xl border border-slate-300 bg-white p-5 space-y-3">
+                  <div
+                    className={`flex-1 flex flex-col rounded-xl border border-slate-300 bg-white ${
+                      isDenseCard ? 'p-5 space-y-2.5' : 'p-6 space-y-4'
+                    }`}
+                  >
                     {imgUrls.length > 0 && (
                       <ProjectImageFrame
                         project={project}
@@ -1035,7 +1044,7 @@ export default function PortfolioTemplate({
                                 : undefined
                             }
                             editMode={editMode}
-                            multiline={false}
+                            multiline
                             label={`Project ${idx + 1} Title`}
                             defaultBold
                             onFocusSection={() => onSelectSection?.('projects')}
@@ -1105,7 +1114,7 @@ export default function PortfolioTemplate({
                                     : undefined
                                 }
                                 editMode={editMode}
-                                multiline={false}
+                                multiline
                                 label={`Project ${idx + 1} Badge`}
                                 defaultBold
                                 onFocusSection={() => onSelectSection?.('projects')}
@@ -1118,10 +1127,10 @@ export default function PortfolioTemplate({
 
                     {(editMode || hasText(challengeText)) && (
                       <div>
-                        <h4 className="font-bold text-slate-900 mb-1" style={sz(15)}>
+                        <h4 className="font-bold text-slate-900 mb-1" style={sz(16)}>
                           Challenge
                         </h4>
-                        <p className="text-slate-700 leading-[1.55] line-clamp-4 whitespace-pre-line" style={sz(13.5)}>
+                        <p className="text-slate-700 leading-[1.48] whitespace-pre-line" style={sz(16)}>
                           <InlineText
                             value={challengeText}
                             onChange={
@@ -1140,10 +1149,10 @@ export default function PortfolioTemplate({
 
                     {hasText(solutionText) && (
                       <div>
-                        <h4 className="font-bold text-slate-900 mb-1" style={sz(15)}>
+                        <h4 className="font-bold text-slate-900 mb-1" style={sz(16)}>
                           Solution
                         </h4>
-                        <p className="text-slate-700 leading-[1.55] line-clamp-4 whitespace-pre-line" style={sz(13.5)}>
+                        <p className="text-slate-700 leading-[1.48] whitespace-pre-line" style={sz(16)}>
                           <InlineText
                             value={solutionText}
                             onChange={
@@ -1185,14 +1194,14 @@ export default function PortfolioTemplate({
                         ? 'rounded-lg bg-[#F8FAFC] border border-slate-200 py-1 px-2.5 text-center font-normal text-slate-700 leading-tight break-words'
                         : count > 8
                           ? 'rounded-lg bg-[#F8FAFC] border border-slate-200 py-1.5 px-2 text-center font-normal text-slate-700 leading-tight flex items-center justify-center break-words'
-                          : 'rounded-lg bg-[#F8FAFC] border border-slate-200 py-2 px-2 text-center font-normal text-slate-700 leading-tight flex items-center justify-center break-words';
+                          : 'rounded-lg bg-[#F8FAFC] border border-slate-200 py-3 px-2.5 text-center font-normal text-slate-700 leading-tight flex items-center justify-center break-words';
 
                       const cellSize = isWrapMode ? 11 : count > 8 ? 11.5 : 12;
                       const projId = String(project.projectId || project._id);
 
                       return (
                         <div>
-                          <h4 className="font-bold text-slate-900 mb-1.5" style={sz(15)}>
+                          <h4 className="font-bold text-slate-900 mb-1.5" style={sz(16)}>
                             Technologies Used
                           </h4>
                           <div className={gridClass}>
@@ -1206,7 +1215,7 @@ export default function PortfolioTemplate({
                                       : undefined
                                   }
                                   editMode={editMode}
-                                  multiline={false}
+                                  multiline
                                   label={`Project ${idx + 1} Tech`}
                                   onFocusSection={() => onSelectSection?.('projects')}
                                 />
@@ -1219,16 +1228,16 @@ export default function PortfolioTemplate({
 
                     {project.results && project.results.filter(hasText).length > 0 && (
                       <div>
-                        <h4 className="font-bold text-slate-900 mb-1" style={sz(15)}>
+                        <h4 className="font-bold text-slate-900 mb-1.5" style={sz(16)}>
                           Results
                         </h4>
-                        <ul className="space-y-1">
+                        <ul className={isDenseCard ? 'space-y-1' : 'space-y-1.5'}>
                           {project.results.slice(0, 6).map((resLine, rIdx) => {
                             if (!hasText(resLine)) return null;
                             const projId = String(project.projectId || project._id);
                             return (
-                              <li key={rIdx} className="flex items-start gap-2 text-slate-700 leading-snug" style={sz(13)}>
-                                <span className="w-1.5 h-1.5 rounded-full bg-slate-700 mt-1.5 shrink-0" />
+                              <li key={rIdx} className="flex items-start gap-2 text-slate-700 leading-snug" style={sz(16)}>
+                                <span className="w-1.5 h-1.5 rounded-full bg-slate-700 mt-2 shrink-0" />
                                 <span className="flex-1 min-w-0">
                                   <InlineText
                                     value={resLine}
@@ -1238,7 +1247,7 @@ export default function PortfolioTemplate({
                                         : undefined
                                     }
                                     editMode={editMode}
-                                    multiline={false}
+                                    multiline
                                     asBlock
                                     label={`Project ${idx + 1} Result ${rIdx + 1}`}
                                     onFocusSection={() => onSelectSection?.('projects')}
@@ -1252,24 +1261,28 @@ export default function PortfolioTemplate({
                     )}
 
                     {hasText(project.clientQuote) && (
-                      <div className="bg-[#F8FAFC] border-l-4 border-emerald-500 rounded-r-lg p-3.5">
-                        <StarRow rating="5" />
-                        <p className="italic text-slate-700 leading-relaxed" style={sz(12.5)}>
-                        
-                          <InlineText
-                            value={project.clientQuote}
-                            onChange={
-                              onUpdateProjectField
-                                ? (val) => onUpdateProjectField(String(project.projectId || project._id), 'clientQuote', val)
-                                : undefined
-                            }
-                            editMode={editMode}
-                            multiline={false}
-                            label={`Project ${idx + 1} Quote`}
-                            onFocusSection={() => onSelectSection?.('projects')}
-                          />
-                          
-                        </p>
+                      <div className={isDenseCard ? 'mt-auto pt-1' : 'mt-auto pt-2'}>
+                        <div className="bg-[#F8FAFC] border-l-4 border-emerald-500 rounded-r-lg p-4.5">
+                          <StarRow rating="5" />
+                          <p
+                            className="italic text-slate-700 leading-relaxed"
+                            style={{ ...sz(13.5), ...extractBlockSpacingStyle(project.clientQuote) }}
+                          >
+                            <InlineText
+                              value={project.clientQuote}
+                              onChange={
+                                onUpdateProjectField
+                                  ? (val) => onUpdateProjectField(String(project.projectId || project._id), 'clientQuote', val)
+                                  : undefined
+                              }
+                              editMode={editMode}
+                              multiline
+                              preserveInline
+                              label={`Project ${idx + 1} Quote`}
+                              onFocusSection={() => onSelectSection?.('projects')}
+                            />
+                          </p>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1344,7 +1357,10 @@ export default function PortfolioTemplate({
                       className="bg-[#F8FAFC] border-l-4 border-emerald-500 rounded-r-lg p-4.5 space-y-1.5"
                     >
                       <StarRow rating={review.rating || '5'} />
-                      <p className="italic text-slate-800 leading-[1.55]" style={sz(13)}>
+                      <p
+                        className="italic text-slate-800 leading-[1.55]"
+                        style={{ ...sz(13), ...extractBlockSpacingStyle(review.quote) }}
+                      >
                         &ldquo;
                         <InlineText
                           value={review.quote}
@@ -1354,6 +1370,7 @@ export default function PortfolioTemplate({
                               : undefined
                           }
                           editMode={editMode}
+                          preserveInline
                           label={`Review ${globalRevIdx + 1} Quote`}
                           onFocusSection={() => onSelectSection?.('reviews')}
                         />
@@ -1368,7 +1385,7 @@ export default function PortfolioTemplate({
                               : undefined
                           }
                           editMode={editMode}
-                          multiline={false}
+                          multiline
                           label={`Review ${globalRevIdx + 1} Author`}
                           defaultBold
                           onFocusSection={() => onSelectSection?.('reviews')}
@@ -1384,7 +1401,7 @@ export default function PortfolioTemplate({
                                 : undefined
                             }
                             editMode={editMode}
-                            multiline={false}
+                            multiline
                             asBlock
                             label={`Review ${globalRevIdx + 1} Meta`}
                             onFocusSection={() => onSelectSection?.('reviews')}
@@ -1447,7 +1464,7 @@ export default function PortfolioTemplate({
                         value={stat.value}
                         onChange={onUpdateListItem ? (val) => onUpdateListItem('whyChooseStats', idx, 'value', val) : undefined}
                         editMode={editMode}
-                        multiline={false}
+                        multiline
                         label={`Why Card ${idx + 1} Value`}
                         defaultBold
                         onFocusSection={() => onSelectSection?.('why')}
@@ -1458,7 +1475,7 @@ export default function PortfolioTemplate({
                         value={stat.label}
                         onChange={onUpdateListItem ? (val) => onUpdateListItem('whyChooseStats', idx, 'label', val) : undefined}
                         editMode={editMode}
-                        multiline={false}
+                        multiline
                         label={`Why Card ${idx + 1} Label`}
                         onFocusSection={() => onSelectSection?.('why')}
                       />
@@ -1475,7 +1492,7 @@ export default function PortfolioTemplate({
                         value={pillar.title}
                         onChange={onUpdateListItem ? (val) => onUpdateListItem('whyChoosePillars', idx, 'title', val) : undefined}
                         editMode={editMode}
-                        multiline={false}
+                        multiline
                         label={`Pillar ${idx + 1} Title`}
                         defaultBold
                         onFocusSection={() => onSelectSection?.('why')}
@@ -1500,7 +1517,7 @@ export default function PortfolioTemplate({
                                     : undefined
                                 }
                                 editMode={editMode}
-                                multiline={false}
+                                multiline
                                 asBlock
                                 label={`Pillar ${idx + 1} Bullet`}
                                 onFocusSection={() => onSelectSection?.('why')}
@@ -1534,7 +1551,7 @@ export default function PortfolioTemplate({
                   value={templateData.workEnvironmentTitle || 'Professional Work Environment'}
                   onChange={onUpdateField ? (val) => onUpdateField('workEnvironmentTitle', val) : undefined}
                   editMode={editMode}
-                  multiline={false}
+                  multiline
                   label="Work Environment Heading"
                   defaultBold
                   onFocusSection={() => onSelectSection?.('why')}
@@ -1564,7 +1581,7 @@ export default function PortfolioTemplate({
                           value={pt}
                           onChange={onUpdateArrayItem ? (val) => onUpdateArrayItem('workEnvironmentPoints', idx, val) : undefined}
                           editMode={editMode}
-                          multiline={false}
+                          multiline
                           asBlock
                           label={`Work Env Point ${idx + 1}`}
                           onFocusSection={() => onSelectSection?.('why')}
@@ -1624,7 +1641,7 @@ export default function PortfolioTemplate({
                         value={ind.title}
                         onChange={onUpdateListItem ? (val) => onUpdateListItem('industries', idx, 'title', val) : undefined}
                         editMode={editMode}
-                        multiline={false}
+                        multiline
                         label={`Industry ${idx + 1} Title`}
                         defaultBold
                         onFocusSection={() => onSelectSection?.('industries')}
@@ -1664,7 +1681,7 @@ export default function PortfolioTemplate({
                   value={templateData.featuredClientsTitle || 'Featured Client Projects by Industry'}
                   onChange={onUpdateField ? (val) => onUpdateField('featuredClientsTitle', val) : undefined}
                   editMode={editMode}
-                  multiline={false}
+                  multiline
                   label="Page 14 Heading"
                   defaultBold
                   onFocusSection={() => onSelectSection?.('industries')}
@@ -1686,7 +1703,7 @@ export default function PortfolioTemplate({
                             onUpdateArrayItem ? (val) => onUpdateArrayItem('featuredClientsByIndustry', idx, val) : undefined
                           }
                           editMode={editMode}
-                          multiline={false}
+                          multiline
                           asBlock
                           label={`Client Highlight ${idx + 1}`}
                           onFocusSection={() => onSelectSection?.('industries')}
@@ -1753,7 +1770,7 @@ export default function PortfolioTemplate({
                     value={templateData.ctaBoxTitle || 'Ready to Get Started?'}
                     onChange={onUpdateField ? (val) => onUpdateField('ctaBoxTitle', val) : undefined}
                     editMode={editMode}
-                    multiline={false}
+                    multiline
                     label="CTA Box Heading"
                     defaultBold
                     onFocusSection={() => onSelectSection?.('cta')}
@@ -1783,7 +1800,7 @@ export default function PortfolioTemplate({
                           value={templateData.companyEmail}
                           onChange={onUpdateField ? (val) => onUpdateField('companyEmail', val) : undefined}
                           editMode={editMode}
-                          multiline={false}
+                          multiline
                           label="Email"
                           onFocusSection={() => onSelectSection?.('cover')}
                         />
@@ -1799,7 +1816,7 @@ export default function PortfolioTemplate({
                           value={templateData.companyPhone}
                           onChange={onUpdateField ? (val) => onUpdateField('companyPhone', val) : undefined}
                           editMode={editMode}
-                          multiline={false}
+                          multiline
                           label="Phone"
                           onFocusSection={() => onSelectSection?.('cover')}
                         />
@@ -1815,7 +1832,7 @@ export default function PortfolioTemplate({
                           value={templateData.companyWebsite}
                           onChange={onUpdateField ? (val) => onUpdateField('companyWebsite', val) : undefined}
                           editMode={editMode}
-                          multiline={false}
+                          multiline
                           label="Website"
                           onFocusSection={() => onSelectSection?.('cover')}
                         />
@@ -1831,7 +1848,7 @@ export default function PortfolioTemplate({
                           value={templateData.companyLocation}
                           onChange={onUpdateField ? (val) => onUpdateField('companyLocation', val) : undefined}
                           editMode={editMode}
-                          multiline={false}
+                          multiline
                           label="Office Address"
                           onFocusSection={() => onSelectSection?.('cover')}
                         />
@@ -1848,7 +1865,7 @@ export default function PortfolioTemplate({
                         value={templateData.freelancerUrl}
                         onChange={onUpdateField ? (val) => onUpdateField('freelancerUrl', val) : undefined}
                         editMode={editMode}
-                        multiline={false}
+                        multiline
                         label="Freelancer URL"
                         onFocusSection={() => onSelectSection?.('cta')}
                       />
@@ -1877,7 +1894,7 @@ export default function PortfolioTemplate({
                   value={templateData.whatToExpectTitle || 'What to Expect'}
                   onChange={onUpdateField ? (val) => onUpdateField('whatToExpectTitle', val) : undefined}
                   editMode={editMode}
-                  multiline={false}
+                  multiline
                   label="What to Expect Heading"
                   defaultBold
                   onFocusSection={() => onSelectSection?.('cta')}
@@ -1891,7 +1908,7 @@ export default function PortfolioTemplate({
                         value={step.title}
                         onChange={onUpdateListItem ? (val) => onUpdateListItem('whatToExpectSteps', idx, 'title', val) : undefined}
                         editMode={editMode}
-                        multiline={false}
+                        multiline
                         label={`Step ${idx + 1} Title`}
                         defaultBold
                         onFocusSection={() => onSelectSection?.('cta')}
@@ -1917,7 +1934,7 @@ export default function PortfolioTemplate({
                     value={templateData.whyReachOutTitle || 'Why Reach Out?'}
                     onChange={onUpdateField ? (val) => onUpdateField('whyReachOutTitle', val) : undefined}
                     editMode={editMode}
-                    multiline={false}
+                    multiline
                     label="Why Reach Out Heading"
                     defaultBold
                     onFocusSection={() => onSelectSection?.('cta')}
@@ -1937,7 +1954,7 @@ export default function PortfolioTemplate({
                             value={pt}
                             onChange={onUpdateArrayItem ? (val) => onUpdateArrayItem('whyReachOutPoints', idx, val) : undefined}
                             editMode={editMode}
-                            multiline={false}
+                            multiline
                             asBlock
                             label={`Why Reach Out ${idx + 1}`}
                             onFocusSection={() => onSelectSection?.('cta')}
@@ -1955,7 +1972,7 @@ export default function PortfolioTemplate({
                     value={templateData.missionBannerTitle || 'Your Success is Our Mission'}
                     onChange={onUpdateField ? (val) => onUpdateField('missionBannerTitle', val) : undefined}
                     editMode={editMode}
-                    multiline={false}
+                    multiline
                     label="Mission Banner Title"
                     defaultBold
                     onFocusSection={() => onSelectSection?.('cta')}
@@ -1977,7 +1994,7 @@ export default function PortfolioTemplate({
                       value={templateData.missionBannerCta}
                       onChange={onUpdateField ? (val) => onUpdateField('missionBannerCta', val) : undefined}
                       editMode={editMode}
-                      multiline={false}
+                      multiline
                       label="Mission Banner CTA"
                       defaultBold
                       onFocusSection={() => onSelectSection?.('cta')}
@@ -2022,7 +2039,7 @@ export default function PortfolioTemplate({
                 value={companyTitleDisplay}
                 onChange={onUpdateField ? (val) => onUpdateField('coverTitle', val) : undefined}
                 editMode={editMode}
-                multiline={false}
+                multiline
                 label="Back Cover Title"
                 defaultBold
                 onFocusSection={() => onSelectSection?.('cover')}
@@ -2033,7 +2050,7 @@ export default function PortfolioTemplate({
                 value={templateData.backCoverTagline || 'Your Trusted Technology Partner Since 2012'}
                 onChange={onUpdateField ? (val) => onUpdateField('backCoverTagline', val) : undefined}
                 editMode={editMode}
-                multiline={false}
+                multiline
                 label="Back Cover Tagline"
                 onFocusSection={() => onSelectSection?.('cta')}
               />
@@ -2054,7 +2071,7 @@ export default function PortfolioTemplate({
                         value={stat.value}
                         onChange={onUpdateListItem ? (val) => onUpdateListItem('backCoverStats', idx, 'value', val) : undefined}
                         editMode={editMode}
-                        multiline={false}
+                        multiline
                         label={`Back Stat ${idx + 1} Value`}
                         defaultBold
                         onFocusSection={() => onSelectSection?.('cta')}
@@ -2072,7 +2089,7 @@ export default function PortfolioTemplate({
                         value={stat.value}
                         onChange={onUpdateListItem ? (val) => onUpdateListItem('backCoverStats', idx, 'value', val) : undefined}
                         editMode={editMode}
-                        multiline={false}
+                        multiline
                         label={`Back Stat ${idx + 1} Value`}
                         defaultBold
                         onFocusSection={() => onSelectSection?.('cta')}
@@ -2085,7 +2102,7 @@ export default function PortfolioTemplate({
                     value={stat.label}
                     onChange={onUpdateListItem ? (val) => onUpdateListItem('backCoverStats', idx, 'label', val) : undefined}
                     editMode={editMode}
-                    multiline={false}
+                    multiline
                     label={`Back Stat ${idx + 1} Label`}
                     onFocusSection={() => onSelectSection?.('cta')}
                   />
@@ -2106,7 +2123,7 @@ export default function PortfolioTemplate({
               value={templateData.backCoverClosing || "Let's Build Something Amazing Together"}
               onChange={onUpdateField ? (val) => onUpdateField('backCoverClosing', val) : undefined}
               editMode={editMode}
-              multiline={false}
+              multiline
               label="Back Cover Closing Line"
               defaultBold
               onFocusSection={() => onSelectSection?.('cta')}
@@ -2119,7 +2136,7 @@ export default function PortfolioTemplate({
                 value={templateData.companyEmail}
                 onChange={onUpdateField ? (val) => onUpdateField('companyEmail', val) : undefined}
                 editMode={editMode}
-                multiline={false}
+                multiline
                 label="Email"
                 onFocusSection={() => onSelectSection?.('cover')}
               />
@@ -2132,7 +2149,7 @@ export default function PortfolioTemplate({
                 value={templateData.companyPhone}
                 onChange={onUpdateField ? (val) => onUpdateField('companyPhone', val) : undefined}
                 editMode={editMode}
-                multiline={false}
+                multiline
                 label="Phone"
                 onFocusSection={() => onSelectSection?.('cover')}
               />
@@ -2145,7 +2162,7 @@ export default function PortfolioTemplate({
                 value={templateData.companyWebsite}
                 onChange={onUpdateField ? (val) => onUpdateField('companyWebsite', val) : undefined}
                 editMode={editMode}
-                multiline={false}
+                multiline
                 label="Website"
                 onFocusSection={() => onSelectSection?.('cover')}
               />
@@ -2158,7 +2175,7 @@ export default function PortfolioTemplate({
                 value={templateData.backCoverLocation || templateData.companyLocation}
                 onChange={onUpdateField ? (val) => onUpdateField('backCoverLocation', val) : undefined}
                 editMode={editMode}
-                multiline={false}
+                multiline
                 label="Back Cover Location"
                 onFocusSection={() => onSelectSection?.('cta')}
               />

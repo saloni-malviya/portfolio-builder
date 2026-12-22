@@ -42,6 +42,20 @@ const sanitizeFontWeight = (val = '') => {
     : '';
 };
 
+const sanitizeLineHeight = (val = '') => {
+  const str = String(val || '').trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(str)) return '';
+  const num = Math.max(1, Math.min(3, parseFloat(str)));
+  return String(Number(num.toFixed(2)));
+};
+
+const sanitizeBlockSpacing = (val = '') => {
+  const m = String(val || '').trim().match(/^(\d{1,2}(?:\.\d{1,2})?)px$/i);
+  if (!m) return '';
+  const num = Math.max(0, Math.min(64, parseFloat(m[1])));
+  return `${Number.isInteger(num) ? num : Number(num.toFixed(2))}px`;
+};
+
 const sanitizeStyle = (styleText = '') => {
   if (!styleText) return '';
   const safe = [];
@@ -67,6 +81,20 @@ const sanitizeStyle = (styleText = '') => {
     } else if (prop === 'font-weight') {
       const c = sanitizeFontWeight(val);
       if (c) safe.push(`font-weight:${c}`);
+    } else if (prop === 'line-height') {
+      const c = sanitizeLineHeight(val);
+      if (c) safe.push(`line-height:${c}`);
+    } else if (prop === 'padding-top') {
+      const c = sanitizeBlockSpacing(val);
+      if (c) safe.push(`padding-top:${c}`);
+    } else if (prop === 'margin-top') {
+      const c = sanitizeBlockSpacing(val);
+      if (c) safe.push(`margin-top:${c}`);
+    } else if (prop === 'margin-bottom') {
+      const c = sanitizeBlockSpacing(val);
+      if (c) safe.push(`margin-bottom:${c}`);
+    } else if (prop === 'display' && val.toLowerCase() === 'block') {
+      safe.push('display:block');
     } else if (prop === 'font-style' && (val === 'italic' || val === 'normal')) {
       safe.push(`font-style:${val}`);
     } else if (prop === 'padding' && /^\d{1,2}px(?:\s+\d{1,2}px)*$/.test(val)) {
@@ -76,6 +104,22 @@ const sanitizeStyle = (styleText = '') => {
     }
   }
   return safe.join(';');
+};
+
+const decodeBasicEntities = (value = '') => {
+  let prev = String(value ?? '');
+  for (let i = 0; i < 5; i += 1) {
+    const next = prev
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#(?:39|x27);/gi, "'");
+    if (next === prev) return next;
+    prev = next;
+  }
+  return prev;
 };
 
 const applyLegacyMarkers = (escaped = '') =>
@@ -91,7 +135,7 @@ const formatRichHtml = (value = '') => {
   if (!str) return '';
 
   if (!RICH_TAG_REGEX.test(str)) {
-    return applyLegacyMarkers(escapeHtml(str)).replace(/\r?\n/g, '<br />');
+    return applyLegacyMarkers(escapeHtml(decodeBasicEntities(str))).replace(/\r?\n/g, '<br />');
   }
 
   // Strip dangerous script/style/iframe blocks completely
@@ -109,7 +153,10 @@ const formatRichHtml = (value = '') => {
   while ((match = tagPattern.exec(cleanedScripts)) !== null) {
     if (match.index > lastIndex) {
       const textChunk = cleanedScripts.slice(lastIndex, match.index);
-      result += applyLegacyMarkers(escapeHtml(textChunk.replace(/<[^>]*>/g, '')));
+      result += applyLegacyMarkers(escapeHtml(decodeBasicEntities(textChunk.replace(/<[^>]*>/g, '')))).replace(
+        /\r?\n/g,
+        '<br />'
+      );
     }
 
     const isClose = Boolean(match[1]);
@@ -140,23 +187,29 @@ const formatRichHtml = (value = '') => {
 
   if (lastIndex < cleanedScripts.length) {
     const tail = cleanedScripts.slice(lastIndex);
-    result += applyLegacyMarkers(escapeHtml(tail.replace(/<[^>]*>/g, '')));
+    result += applyLegacyMarkers(escapeHtml(decodeBasicEntities(tail.replace(/<[^>]*>/g, '')))).replace(
+      /\r?\n/g,
+      '<br />'
+    );
   }
 
-  return result.replace(/(?:<br\s*\/?>\s*)+$/i, '');
+  const trailingMatch = result.match(/(?:<br\s*\/?>\s*)+$/i);
+  if (trailingMatch) {
+    const brCount = (trailingMatch[0].match(/<br\s*\/?>/gi) || []).length;
+    if (brCount === 1) {
+      result = result.slice(0, trailingMatch.index);
+    }
+  }
+  return result;
 };
 
 const stripRichText = (value = '') =>
-  String(value ?? '')
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<\/(?:div|p|li)>/gi, ' ')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+  decodeBasicEntities(
+    String(value ?? '')
+      .replace(/<br\s*\/?>/gi, ' ')
+      .replace(/<\/(?:div|p|li)>/gi, ' ')
+      .replace(/<[^>]*>/g, '')
+  )
     .replace(/==([^=]+)==/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/\s+/g, ' ')

@@ -28,13 +28,18 @@ import { resolveAssetUrl } from '../utils/url';
 import { showDeleteConfirmToast } from '../utils/confirmToast';
 import {
   RichBulletListField,
-  RichCommaField,
   RichTagListField,
   RichTextField,
   RichTextProvider,
   RichTextToolbar,
 } from '../components/RichTextEditor';
-import { formatRichHtml, splitRichCommaList, stripRichText } from '../utils/richText';
+import {
+  formatRichHtml,
+  hasRichHtmlTags,
+  sanitizeRichHtml,
+  splitRichCommaList,
+  stripRichText,
+} from '../utils/richText';
 import {
   CATEGORY_INVALID_CHARS_REGEX,
   TITLE_INVALID_CHARS_REGEX,
@@ -50,7 +55,7 @@ import {
 const EMPTY_PROJECT_FORM = {
   title: '',
   category: '',
-  highlights: '',
+  highlights: [],
   challenge: '',
   solution: '',
   results: [],
@@ -131,6 +136,7 @@ export default function ProjectsPage() {
   const [editingProject, setEditingProject] = useState(null);
   const [projectForm, setProjectForm] = useState(EMPTY_PROJECT_FORM);
   const [projectErrors, setProjectErrors] = useState({});
+  const [highlightsDraft, setHighlightsDraft] = useState('');
   const [techStackDraft, setTechStackDraft] = useState('');
   const [existingImages, setExistingImages] = useState([]);
   const [newImageFiles, setNewImageFiles] = useState([]);
@@ -291,6 +297,7 @@ export default function ProjectsPage() {
           ? selectedCategory
           : categories[0]?._id || '',
     });
+    setHighlightsDraft('');
     setTechStackDraft('');
     setProjectErrors({});
     setExistingImages([]);
@@ -307,7 +314,13 @@ export default function ProjectsPage() {
     setProjectForm({
       title: proj.title,
       category: proj.category?._id || proj.category,
-      highlights: (proj.highlights || []).join(', '),
+      highlights: Array.isArray(proj.highlights)
+        ? proj.highlights
+            .map((h) =>
+              hasRichHtmlTags(h) ? sanitizeRichHtml(h, { multiline: false }) : stripRichText(h)
+            )
+            .filter((h) => stripRichText(h).length > 0)
+        : [],
       challenge: proj.challenge || proj.description || '',
       solution: proj.solution || '',
       results: Array.isArray(proj.results) ? proj.results : [],
@@ -318,6 +331,7 @@ export default function ProjectsPage() {
       githubLink: proj.githubLink || '',
       isFeatured: Boolean(proj.isFeatured),
     });
+    setHighlightsDraft('');
     setTechStackDraft('');
     setProjectErrors({});
     setExistingImages(proj.images || []);
@@ -394,7 +408,13 @@ export default function ProjectsPage() {
   const handleSaveProject = async (e) => {
     e.preventDefault();
 
-    const parsedHighlights = splitRichCommaList(projectForm.highlights);
+    const pendingHighlights = splitRichCommaList(highlightsDraft);
+    const parsedHighlights = [
+      ...(Array.isArray(projectForm.highlights) ? projectForm.highlights : []),
+      ...pendingHighlights,
+    ]
+      .map((h) => String(h || '').trim())
+      .filter((h) => stripRichText(h).length > 0);
     const cleanResults = (Array.isArray(projectForm.results) ? projectForm.results : [])
       .map((r) => String(r || '').trim())
       .filter((r) => stripRichText(r).length > 0);
@@ -1582,18 +1602,28 @@ export default function ProjectsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Highlight Badges / Tags (Comma separated)
-                </label>
-                <RichCommaField
-                  value={projectForm.highlights}
-                  onChange={(val) => {
-                    setProjectForm({ ...projectForm, highlights: val });
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Highlight Badges / Tags (Press Enter or Add)
+                  </label>
+                  <span className="text-[11px] font-semibold text-blue-700">
+                    {(Array.isArray(projectForm.highlights) ? projectForm.highlights : []).length} added
+                  </span>
+                </div>
+                <RichTagListField
+                  items={projectForm.highlights}
+                  onChange={(items) => {
+                    setProjectForm({ ...projectForm, highlights: items });
                     setProjectErrors((prev) => ({ ...prev, highlights: '' }));
                   }}
+                  draft={highlightsDraft}
+                  onDraftChange={(val) => {
+                    setHighlightsDraft(val);
+                    setProjectErrors((prev) => ({ ...prev, highlights: '' }));
+                  }}
+                  validateItem={(item) => validateTagItem(item, 'Highlight badge', { requireWord: true })}
                   label="Highlight Badges"
-                  placeholder="e.g., E-commerce, Shark Tank India, 50,000+ Customers"
-                  className={`text-sm py-2 ${projectErrors.highlights ? 'border-red-400' : ''}`}
+                  placeholder="e.g., Beauty & Cosmetics, Shark Tank India — press Enter or paste comma-separated list"
                 />
                 {projectErrors.highlights && (
                   <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.highlights}</p>
