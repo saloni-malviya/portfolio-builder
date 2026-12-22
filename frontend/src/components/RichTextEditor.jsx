@@ -1,9 +1,21 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Bold, Eraser, Highlighter, Plus, Type, X } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  ArrowUpDown,
+  ArrowUpToLine,
+  Bold,
+  Eraser,
+  Highlighter,
+  Plus,
+  Type,
+  X,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
   FONT_OPTIONS,
   FONT_SIZE_OPTIONS,
+  LINE_SPACING_OPTIONS,
+  PARAGRAPH_SPACING_OPTIONS,
   QUICK_TEXT_COLORS,
   extractCleanStorageValue,
   rgbToHex,
@@ -56,6 +68,14 @@ const collapseEmptySpans = (root) => {
       continue;
     }
     if (el.tagName === 'SPAN') {
+      if (
+        !el.style.lineHeight &&
+        !el.style.paddingTop &&
+        !el.style.marginBottom &&
+        el.style.display === 'block'
+      ) {
+        el.style.display = '';
+      }
       const style = (el.getAttribute('style') || '').trim();
       if (!style) {
         while (el.firstChild) {
@@ -102,6 +122,9 @@ const inspectSelectionStyle = (el, range, defaultBold = false) => {
   let fontFamily = '';
   let fontSize = '';
   let color = '';
+  let lineHeight = '';
+  let topSpacing = '';
+  let paragraphSpacing = '';
   let isBold = defaultBold;
   let isHighlight = false;
 
@@ -118,6 +141,24 @@ const inspectSelectionStyle = (el, range, defaultBold = false) => {
       }
       if (!color && curr.style?.color) {
         color = rgbToHex(curr.style.color);
+      }
+      if (!lineHeight && curr.style?.lineHeight) {
+        const parsedLh = parseFloat(curr.style.lineHeight);
+        if (Number.isFinite(parsedLh) && parsedLh > 0) {
+          lineHeight = String(Number(parsedLh.toFixed(2)));
+        }
+      }
+      if (!topSpacing && curr.style?.paddingTop) {
+        const parsedPt = parseInt(curr.style.paddingTop, 10);
+        if (!Number.isNaN(parsedPt) && parsedPt > 0) {
+          topSpacing = String(parsedPt);
+        }
+      }
+      if (!paragraphSpacing && curr.style?.marginBottom) {
+        const parsedMb = parseInt(curr.style.marginBottom, 10);
+        if (!Number.isNaN(parsedMb) && parsedMb > 0) {
+          paragraphSpacing = String(parsedMb);
+        }
       }
       if (curr.tagName === 'MARK') {
         isHighlight = true;
@@ -152,6 +193,9 @@ const inspectSelectionStyle = (el, range, defaultBold = false) => {
     fontSize,
     effectiveFontSize: effectiveFontSize || 14,
     color: color || '#0F172A',
+    lineHeight,
+    topSpacing,
+    paragraphSpacing,
     isBold,
     isHighlight,
     hasSelection: Boolean(selectedText),
@@ -172,6 +216,9 @@ export function RichTextProvider({ children }) {
     fontSize: '',
     effectiveFontSize: 14,
     color: '#0F172A',
+    lineHeight: '',
+    topSpacing: '',
+    paragraphSpacing: '',
     isBold: false,
     isHighlight: false,
   });
@@ -246,7 +293,54 @@ export function RichTextProvider({ children }) {
         range.selectNodeContents(rootEl);
       }
 
-      if (command === 'clear') {
+      if (command === 'lineHeight' || command === 'topSpacing' || command === 'paragraphSpacing') {
+        const cssProp =
+          command === 'lineHeight'
+            ? 'lineHeight'
+            : command === 'topSpacing'
+              ? 'paddingTop'
+              : 'marginBottom';
+        const nextVal =
+          command === 'topSpacing' || command === 'paragraphSpacing'
+            ? value
+              ? `${value}px`
+              : ''
+            : value || '';
+        cleanDescendantStyleProp(rootEl, cssProp);
+
+        const nonEmptyChildren = Array.from(rootEl.childNodes).filter(
+          (n) => !(n.nodeType === Node.TEXT_NODE && n.textContent === '')
+        );
+        let wrapperEl;
+        if (
+          nonEmptyChildren.length === 1 &&
+          nonEmptyChildren[0].nodeType === Node.ELEMENT_NODE &&
+          nonEmptyChildren[0].tagName === 'SPAN'
+        ) {
+          wrapperEl = nonEmptyChildren[0];
+        } else {
+          wrapperEl = document.createElement('span');
+          while (rootEl.firstChild) {
+            wrapperEl.appendChild(rootEl.firstChild);
+          }
+          rootEl.appendChild(wrapperEl);
+        }
+
+        wrapperEl.style[cssProp] = nextVal;
+        if (
+          !active.preserveInline &&
+          (wrapperEl.style.lineHeight || wrapperEl.style.paddingTop || wrapperEl.style.marginBottom)
+        ) {
+          wrapperEl.style.display = 'block';
+        } else {
+          wrapperEl.style.display = '';
+        }
+
+        collapseEmptySpans(rootEl);
+        const nextRange = document.createRange();
+        nextRange.selectNodeContents(wrapperEl.isConnected ? wrapperEl : rootEl);
+        active.savedRange = nextRange;
+      } else if (command === 'clear') {
         const fragment = range.extractContents();
         unwrapTags(fragment, ['SPAN', 'STRONG', 'B', 'EM', 'I', 'MARK', 'U', 'FONT']);
         const marker = document.createElement('span');
@@ -495,6 +589,64 @@ export function RichTextToolbar({ compact = false, placeholderText, className = 
           </button>
         </div>
 
+        {/* Line Spacing Dropdown */}
+        <div className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-1.5 py-0.5">
+          <ArrowUpDown className="w-3 h-3 text-blue-600 shrink-0" />
+          <select
+            disabled={!hasTarget}
+            value={toolbarState.lineHeight}
+            onChange={(e) => applyFormat('lineHeight', e.target.value, { keepFocusOnEditor: true })}
+            title="Line Spacing"
+            className="bg-white text-[11px] font-medium text-slate-800 py-0.5 disabled:opacity-50 cursor-pointer outline-none"
+          >
+            {LINE_SPACING_OPTIONS.map((opt) => (
+              <option key={opt.label} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Top Spacing Dropdown */}
+        <div className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-1.5 py-0.5">
+          <ArrowUpToLine className="w-3 h-3 text-blue-600 shrink-0" />
+          <select
+            disabled={!hasTarget}
+            value={toolbarState.topSpacing}
+            onChange={(e) =>
+              applyFormat('topSpacing', e.target.value, { keepFocusOnEditor: true })
+            }
+            title="Top Spacing (Top Gap)"
+            className="bg-white text-[11px] font-medium text-slate-800 py-0.5 disabled:opacity-50 cursor-pointer outline-none"
+          >
+            {PARAGRAPH_SPACING_OPTIONS.map((opt) => (
+              <option key={`top-${opt.value}`} value={opt.value}>
+                {opt.value ? `Top: ${opt.value}px` : 'Top: 0px'}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Paragraph / Bottom Spacing Dropdown */}
+        <div className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-white px-1.5 py-0.5">
+          <ArrowDownToLine className="w-3 h-3 text-blue-600 shrink-0" />
+          <select
+            disabled={!hasTarget}
+            value={toolbarState.paragraphSpacing}
+            onChange={(e) =>
+              applyFormat('paragraphSpacing', e.target.value, { keepFocusOnEditor: true })
+            }
+            title="Paragraph Spacing (Bottom Gap)"
+            className="bg-white text-[11px] font-medium text-slate-800 py-0.5 disabled:opacity-50 cursor-pointer outline-none"
+          >
+            {PARAGRAPH_SPACING_OPTIONS.map((opt) => (
+              <option key={`btm-${opt.value}`} value={opt.value}>
+                {opt.value ? `Bottom: ${opt.value}px` : 'Bottom: 0px'}
+              </option>
+            ))}
+          </select>
+        </div>
+
         {/* Bold Toggle */}
         <button
           type="button"
@@ -618,6 +770,7 @@ export function RichTextField({
   surface = 'white',
   inlineCanvas = false,
   asBlock = false,
+  preserveInline = false,
   className = '',
   onEnterKey,
   onBackspaceAtStart,
@@ -660,6 +813,7 @@ export function RichTextField({
       label,
       defaultBold,
       multiline,
+      preserveInline,
       syncOut,
     });
     onFocusField?.();
