@@ -15,15 +15,15 @@ import { TITLE_INVALID_CHARS_REGEX, validateProjectTitle } from '../utils/valida
 const PRESET_COLORS = ['#0066CC', '#0B63CE', '#1D4ED8', '#0284C7', '#0F766E', '#334155'];
 
 const EDITOR_SECTIONS = [
-  { id: 'cover', label: 'Page 1: Cover Hero & Contact' },
-  { id: 'summary', label: 'Page 2: Executive Summary & Mission' },
-  { id: 'tech', label: 'Page 3: Technology Stack & Skills' },
-  { id: 'services', label: 'Page 4: Service Offerings (6 Cards)' },
-  { id: 'projects', label: 'Pages 5+: Featured Projects' },
-  { id: 'reviews', label: 'Pages 9–10: Client Testimonials' },
-  { id: 'why', label: 'Pages 11–12: Why Choose & Work Env' },
-  { id: 'industries', label: 'Pages 13–14: Industries & Highlights' },
-  { id: 'cta', label: 'Pages 15–17: CTA, Expect & Back Cover' },
+  { id: 'cover', label: 'Cover Hero & Contact' },
+  { id: 'summary', label: 'Executive Summary & Mission' },
+  { id: 'tech', label: 'Technology Stack & Skills' },
+  { id: 'services', label: 'Service Offerings (6 Cards)' },
+  { id: 'projects', label: 'Featured Projects' },
+  { id: 'reviews', label: 'Client Testimonials' },
+  { id: 'why', label: 'Why Choose Us & Work Env' },
+  { id: 'industries', label: 'Industries & Highlights' },
+  { id: 'cta', label: 'Solution CTA, Expect & Back Cover' },
 ];
 
 const QUICK_TABS = [
@@ -118,7 +118,9 @@ export default function TemplateEditorSidebar({
       {/* Header */}
       <div className="px-4 py-3 border-b border-blue-100 bg-gradient-to-r from-[#EBF4FF] to-[#EEF0FF] shrink-0 flex items-center justify-between gap-2">
         <h3 className="text-sm font-bold text-slate-900">Template Panel</h3>
-        <span className="text-[11px] text-blue-700 font-semibold">17 Pages &amp; Projects</span>
+        <span className="text-[11px] text-blue-700 font-semibold">
+          {10 + Math.max(1, selectedProjectIds.length)} Pages &amp; Projects
+        </span>
       </div>
 
       {/* Theme Bar (Clean — Formatting Bar is on the Left Preview) */}
@@ -578,9 +580,9 @@ export default function TemplateEditorSidebar({
                   onChange={(e) => onLimitChange(Number(e.target.value))}
                   className="px-2 py-1 rounded-lg border border-blue-200 text-xs font-semibold text-blue-700 bg-blue-50/60"
                 >
-                  <option value={4}>Default 4 (17 Pages)</option>
-                  <option value={5}>Top 5 (18 Pages)</option>
-                  <option value={8}>Top 8 (21 Pages)</option>
+                  <option value={4}>Default 4 (14 Pages)</option>
+                  <option value={5}>Top 5 (15 Pages)</option>
+                  <option value={8}>Top 8 (18 Pages)</option>
                   <option value={allCategoryProjects.length || 15}>Show All</option>
                 </select>
               </div>
@@ -705,11 +707,11 @@ export default function TemplateEditorSidebar({
           </div>
         )}
 
-        {/* ==================== 7. WHY CHOOSE & WORK ENV (PAGES 11–12) ==================== */}
+        {/* ==================== 7. WHY CHOOSE & WORK ENV ==================== */}
         {currentSection.id === 'why' && (
           <div className="space-y-3.5" onFocus={() => onFieldFocus?.('why')}>
             <div>
-              <FieldLabel label="Page 11 Heading" value={templateData.whyChooseTitle} />
+              <FieldLabel label="Why Choose Heading" value={templateData.whyChooseTitle} />
               <input
                 type="text"
                 value={plain(templateData.whyChooseTitle)}
@@ -760,7 +762,7 @@ export default function TemplateEditorSidebar({
             ))}
             <div className="pt-2 border-t border-slate-100 space-y-2">
               <label className="block text-xs font-bold text-slate-800">
-                Page 12: Work Environment
+                Work Environment
               </label>
               <input
                 type="text"
@@ -784,11 +786,11 @@ export default function TemplateEditorSidebar({
           </div>
         )}
 
-        {/* ==================== 8. INDUSTRIES & CLIENTS (PAGES 13–14) ==================== */}
+        {/* ==================== 8. INDUSTRIES & CLIENTS ==================== */}
         {currentSection.id === 'industries' && (
           <div className="space-y-3.5" onFocus={() => onFieldFocus?.('industries')}>
             <div>
-              <FieldLabel label="Page 13 Heading" value={templateData.industriesTitle} />
+              <FieldLabel label="Industries Heading" value={templateData.industriesTitle} />
               <input
                 type="text"
                 value={plain(templateData.industriesTitle)}
@@ -814,7 +816,7 @@ export default function TemplateEditorSidebar({
             ))}
             <div className="pt-2 border-t border-slate-100 space-y-2">
               <label className="block text-xs font-bold text-slate-800">
-                Page 14: Featured Client Highlights
+                Featured Client Highlights
               </label>
               <input
                 type="text"
@@ -832,10 +834,10 @@ export default function TemplateEditorSidebar({
           </div>
         )}
 
-        {/* ==================== 9. CTA, WHAT TO EXPECT & BACK COVER (PAGES 15–17) ==================== */}
+        {/* ==================== 9. CTA, WHAT TO EXPECT & BACK COVER ==================== */}
         {currentSection.id === 'cta' && (
           <div className="space-y-3.5" onFocus={() => onFieldFocus?.('cta')}>
-            <div className="text-xs font-bold text-slate-800">Page 15: Solution CTA</div>
+            <div className="text-xs font-bold text-slate-800">Solution CTA</div>
             <input
               type="text"
               value={plain(templateData.closingTitle)}
@@ -869,7 +871,7 @@ export default function TemplateEditorSidebar({
             />
 
             <div className="pt-2 border-t border-slate-100 space-y-2">
-              <div className="text-xs font-bold text-slate-800">Page 16: What to Expect &amp; Mission</div>
+              <div className="text-xs font-bold text-slate-800">What to Expect &amp; Mission</div>
               {(templateData.whatToExpectSteps || []).map((st, idx) => (
                 <div key={idx} className="p-2 rounded-lg bg-slate-50 border border-slate-200 space-y-1">
                   <input
@@ -914,7 +916,7 @@ export default function TemplateEditorSidebar({
             </div>
 
             <div className="pt-2 border-t border-slate-100 space-y-2">
-              <div className="text-xs font-bold text-slate-800">Page 17: Back Cover</div>
+              <div className="text-xs font-bold text-slate-800">Back Cover</div>
               <input
                 type="text"
                 value={plain(templateData.backCoverTagline)}

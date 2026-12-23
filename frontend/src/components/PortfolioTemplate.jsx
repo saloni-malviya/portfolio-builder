@@ -83,7 +83,7 @@ function ProjectImageFrame({
   onSelectSection,
 }) {
   const frameRef = useRef(null);
-  const defaultHeight = imgUrls.length >= 3 ? 130 : imgUrls.length === 2 ? 145 : 165;
+  const defaultHeight = 165;
   const rawHeight = Number(project?.imageHeight);
   const boxHeight = Number.isFinite(rawHeight) && rawHeight > 0
     ? Math.max(90, Math.min(250, Math.round(rawHeight)))
@@ -339,8 +339,36 @@ function EditableRegion({ editMode, label, onEdit, className = '', children }) {
   );
 }
 
+const paginateTestimonials = (testimonials = []) => {
+  if (!testimonials || testimonials.length === 0) return [[]];
+  const pages = [];
+  let current = [];
+  let usedHeight = 0;
+
+  testimonials.forEach((review, idx) => {
+    const plainQuote = stripRichText(review?.quote || '');
+    const lines = Math.max(1, Math.ceil(plainQuote.length / 76));
+    const hasMeta = stripRichText(review?.meta || '').length > 0;
+    const itemH = 68 + lines * 20 + (hasMeta ? 18 : 0);
+    const maxBudget = pages.length === 0 ? 875 : 975;
+    const gap = current.length > 0 ? 12 : 0;
+
+    if (current.length > 0 && usedHeight + gap + itemH > maxBudget) {
+      pages.push(current);
+      current = [{ review, globalIdx: idx }];
+      usedHeight = itemH;
+    } else {
+      current.push({ review, globalIdx: idx });
+      usedHeight += gap + itemH;
+    }
+  });
+
+  if (current.length > 0) pages.push(current);
+  return pages;
+};
+
 /**
- * Exact 17-page Walking Dreamz Technologies Corporate PDF Portfolio Template.
+ * Corporate A4 PDF Portfolio Template for Walking Dreamz Technologies.
  */
 export default function PortfolioTemplate({
   categoryName = 'Web Development',
@@ -407,15 +435,7 @@ export default function PortfolioTemplate({
 
   const projectList = selectedProjects.length > 0 ? selectedProjects : [null];
   const testimonials = templateData.testimonials || [];
-  const testimonialPages = [];
-  if (testimonials.length > 0) {
-    testimonialPages.push(testimonials.slice(0, 4));
-    for (let i = 4; i < testimonials.length; i += 4) {
-      testimonialPages.push(testimonials.slice(i, i + 4));
-    }
-  } else {
-    testimonialPages.push([]);
-  }
+  const testimonialPages = paginateTestimonials(testimonials);
 
   let pageNum = 4;
   const companyTitleDisplay = String(
@@ -427,7 +447,7 @@ export default function PortfolioTemplate({
       {/* ==================== PAGE 1: COVER HERO ==================== */}
       <section
         ref={coverRef}
-        className="a4-page scroll-mt-24 px-14 pt-28 pb-6 text-white"
+        className="a4-page scroll-mt-24 px-14 pt-24 pb-8 text-white"
         style={{ background: blueGradient, justifyContent: 'flex-start' }}
       >
         <div className="flex flex-col items-center text-center">
@@ -966,7 +986,8 @@ export default function PortfolioTemplate({
         const challengeText = project?.challenge || project?.description || '';
         const solutionText = project?.solution || '';
         const techCount = (project?.techStack || []).filter(hasText).length;
-        const isDenseCard = techCount > 12;
+        const isDenseCard =
+          techCount > 12 || (challengeText.length + solutionText.length > 540 && hasText(project?.clientQuote));
         const highlights =
           project?.highlights && project.highlights.length > 0
             ? project.highlights
@@ -1130,7 +1151,7 @@ export default function PortfolioTemplate({
                         <h4 className="font-bold text-slate-900 mb-1" style={sz(16)}>
                           Challenge
                         </h4>
-                        <p className="text-slate-700 leading-[1.48] whitespace-pre-line" style={sz(16)}>
+                        <p className="text-slate-700 leading-[1.48] whitespace-pre-line" style={sz(15)}>
                           <InlineText
                             value={challengeText}
                             onChange={
@@ -1152,7 +1173,7 @@ export default function PortfolioTemplate({
                         <h4 className="font-bold text-slate-900 mb-1" style={sz(16)}>
                           Solution
                         </h4>
-                        <p className="text-slate-700 leading-[1.48] whitespace-pre-line" style={sz(16)}>
+                        <p className="text-slate-700 leading-[1.48] whitespace-pre-line" style={sz(15)}>
                           <InlineText
                             value={solutionText}
                             onChange={
@@ -1236,7 +1257,7 @@ export default function PortfolioTemplate({
                             if (!hasText(resLine)) return null;
                             const projId = String(project.projectId || project._id);
                             return (
-                              <li key={rIdx} className="flex items-start gap-2 text-slate-700 leading-snug" style={sz(16)}>
+                              <li key={rIdx} className="flex items-start gap-2 text-slate-700 leading-snug" style={sz(15)}>
                                 <span className="w-1.5 h-1.5 rounded-full bg-slate-700 mt-2 shrink-0" />
                                 <span className="flex-1 min-w-0">
                                   <InlineText
@@ -1305,7 +1326,7 @@ export default function PortfolioTemplate({
         );
       })}
 
-      {/* ==================== PAGES 9–10: CLIENT TESTIMONIALS ==================== */}
+      {/* ==================== CLIENT TESTIMONIALS ==================== */}
       {testimonialPages.map((pageReviews, revPageIdx) => {
         pageNum += 1;
         const currentPageNumber = pageNum;
@@ -1316,12 +1337,13 @@ export default function PortfolioTemplate({
           <section
             key={`reviews-${revPageIdx}`}
             ref={isFirstReviewPage ? reviewsRef : undefined}
-            className="a4-page scroll-mt-24 px-13 py-9 justify-start"
+            className="a4-page scroll-mt-24 px-13 py-9"
           >
             <EditableRegion
               editMode={editMode}
               label="Client Testimonials"
               onEdit={() => onSelectSection?.('reviews')}
+              className="flex-1 flex flex-col pb-3"
             >
               {isFirstReviewPage && (
                 <>
@@ -1335,7 +1357,7 @@ export default function PortfolioTemplate({
                     label="Testimonials Heading"
                     onFocusSection={() => onSelectSection?.('reviews')}
                   />
-                  <p className="text-slate-700 mb-4 leading-relaxed" style={sz(13.5)}>
+                  <p className="text-slate-700 mb-3.5 leading-relaxed" style={sz(13.5)}>
                     <InlineText
                       value={templateData.testimonialsSubtitle}
                       onChange={onUpdateField ? (val) => onUpdateField('testimonialsSubtitle', val) : undefined}
@@ -1348,17 +1370,18 @@ export default function PortfolioTemplate({
                 </>
               )}
 
-              <div className="space-y-4">
-                {pageReviews.map((review, rIdx) => {
-                  const globalRevIdx = revPageIdx * 4 + rIdx;
+              <div className="space-y-3">
+                {pageReviews.map((entry, rIdx) => {
+                  const review = entry.review || entry;
+                  const globalRevIdx = entry.globalIdx ?? rIdx;
                   return (
                     <div
-                      key={rIdx}
-                      className="bg-[#F8FAFC] border-l-4 border-emerald-500 rounded-r-lg p-4.5 space-y-1.5"
+                      key={globalRevIdx}
+                      className="bg-[#F8FAFC] border-l-4 border-emerald-500 rounded-r-lg px-4 py-3.5 space-y-1"
                     >
                       <StarRow rating={review.rating || '5'} />
                       <p
-                        className="italic text-slate-800 leading-[1.55]"
+                        className="italic text-slate-800 leading-[1.5]"
                         style={{ ...sz(13), ...extractBlockSpacingStyle(review.quote) }}
                       >
                         &ldquo;
@@ -1423,322 +1446,315 @@ export default function PortfolioTemplate({
                 editMode={editMode}
                 onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
                 onFocusSection={() => onSelectSection?.('cover')}
-                className="mt-8 pt-3"
               />
             )}
           </section>
         );
       })}
 
-      {/* ==================== PAGE 11: WHY CHOOSE WALKING DREAMZ TECHNOLOGIES ==================== */}
+      {/* ==================== WHY CHOOSE US & WORK ENVIRONMENT ==================== */}
       {(() => {
         pageNum += 1;
+        const whyPageNumber = pageNum;
         return (
-          <section ref={whyRef} className="a4-page scroll-mt-24 px-13 py-10">
-            <EditableRegion
-              editMode={editMode}
-              label="Why Choose Us"
-              onEdit={() => onSelectSection?.('why')}
-              className="flex-1"
-            >
-              <SectionHeading
-                title={templateData.whyChooseTitle || `Why Choose ${templateData.companyName}`}
-                accent={accent}
-                sz={sz}
-                underlined
+          <section ref={whyRef} className="a4-page scroll-mt-24 px-13 py-9">
+            <div className="flex-1 flex flex-col pb-3">
+              <EditableRegion
                 editMode={editMode}
-                onChange={onUpdateField ? (val) => onUpdateField('whyChooseTitle', val) : undefined}
-                label="Page 11 Heading"
-                onFocusSection={() => onSelectSection?.('why')}
-              />
-
-              <div className="grid grid-cols-3 gap-5 mt-6">
-                {(templateData.whyChooseStats || []).slice(0, 3).map((stat, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-xl py-9 px-4 text-center text-white shadow-xs flex flex-col justify-center"
-                    style={{ background: blueGradient }}
-                  >
-                    <div className="font-extrabold leading-tight" style={sz(36)}>
-                      <InlineText
-                        value={stat.value}
-                        onChange={onUpdateListItem ? (val) => onUpdateListItem('whyChooseStats', idx, 'value', val) : undefined}
-                        editMode={editMode}
-                        multiline
-                        label={`Why Card ${idx + 1} Value`}
-                        defaultBold
-                        onFocusSection={() => onSelectSection?.('why')}
-                      />
-                    </div>
-                    <div className="font-normal text-blue-50 mt-2.5" style={sz(13)}>
-                      <InlineText
-                        value={stat.label}
-                        onChange={onUpdateListItem ? (val) => onUpdateListItem('whyChooseStats', idx, 'label', val) : undefined}
-                        editMode={editMode}
-                        multiline
-                        label={`Why Card ${idx + 1} Label`}
-                        onFocusSection={() => onSelectSection?.('why')}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 gap-x-10 gap-y-5 mt-8">
-                {(templateData.whyChoosePillars || []).map((pillar, idx) => (
-                  <div key={idx}>
-                    <h3 className="font-bold text-slate-900 mb-2" style={sz(16)}>
-                      <InlineText
-                        value={pillar.title}
-                        onChange={onUpdateListItem ? (val) => onUpdateListItem('whyChoosePillars', idx, 'title', val) : undefined}
-                        editMode={editMode}
-                        multiline
-                        label={`Pillar ${idx + 1} Title`}
-                        defaultBold
-                        onFocusSection={() => onSelectSection?.('why')}
-                      />
-                    </h3>
-                    <ul className="space-y-1.5">
-                      {(pillar.bullets || []).map((bullet, bIdx) => {
-                        if (!hasText(bullet)) return null;
-                        return (
-                          <li key={bIdx} className="flex items-start gap-2 text-slate-700 leading-snug" style={sz(13)}>
-                            <span className="w-1 h-1 rounded-full bg-slate-700 mt-2 shrink-0" />
-                            <span className="flex-1 min-w-0">
-                              <InlineText
-                                value={bullet}
-                                onChange={
-                                  onUpdateListItem
-                                    ? (val) => {
-                                        const nextBullets = [...(pillar.bullets || [])];
-                                        nextBullets[bIdx] = val;
-                                        onUpdateListItem('whyChoosePillars', idx, 'bullets', nextBullets);
-                                      }
-                                    : undefined
-                                }
-                                editMode={editMode}
-                                multiline
-                                asBlock
-                                label={`Pillar ${idx + 1} Bullet`}
-                                onFocusSection={() => onSelectSection?.('why')}
-                              />
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </EditableRegion>
-          </section>
-        );
-      })()}
-
-      {/* ==================== PAGE 12: PROFESSIONAL WORK ENVIRONMENT ==================== */}
-      {(() => {
-        pageNum += 1;
-        const envPageNumber = pageNum;
-        return (
-          <section className="a4-page scroll-mt-24 px-13 py-10 justify-start">
-            <EditableRegion
-              editMode={editMode}
-              label="Work Environment"
-              onEdit={() => onSelectSection?.('why')}
-            >
-              <h2 className="font-bold text-slate-900 mb-3" style={sz(20)}>
-                <InlineText
-                  value={templateData.workEnvironmentTitle || 'Professional Work Environment'}
-                  onChange={onUpdateField ? (val) => onUpdateField('workEnvironmentTitle', val) : undefined}
+                label="Why Choose Us"
+                onEdit={() => onSelectSection?.('why')}
+              >
+                <SectionHeading
+                  title={templateData.whyChooseTitle || `Why Choose ${templateData.companyName}`}
+                  accent={accent}
+                  sz={sz}
+                  underlined
                   editMode={editMode}
-                  multiline
-                  label="Work Environment Heading"
-                  defaultBold
+                  onChange={onUpdateField ? (val) => onUpdateField('whyChooseTitle', val) : undefined}
+                  label="Why Choose Heading"
                   onFocusSection={() => onSelectSection?.('why')}
                 />
-              </h2>
-              <p className="text-slate-700 mb-4 leading-relaxed" style={sz(14)}>
-                <InlineText
-                  value={templateData.workEnvironmentSubtitle}
-                  onChange={onUpdateField ? (val) => onUpdateField('workEnvironmentSubtitle', val) : undefined}
-                  editMode={editMode}
-                  asBlock
-                  label="Work Environment Subtitle"
-                  onFocusSection={() => onSelectSection?.('why')}
-                />
-              </p>
-              <ul className="space-y-2.5">
-                {(templateData.workEnvironmentPoints || []).map((pt, idx) => {
-                  if (!hasText(pt)) return null;
-                  return (
-                    <li key={idx} className="flex items-start gap-2.5 text-slate-700" style={sz(13.5)}>
-                      <span
-                        className="w-1.5 h-1.5 rounded-[1px] mt-2 shrink-0"
-                        style={{ backgroundColor: accent }}
-                      />
-                      <span className="flex-1 min-w-0">
+
+                <div className="grid grid-cols-3 gap-5 mt-6">
+                  {(templateData.whyChooseStats || []).slice(0, 3).map((stat, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-xl py-8 px-4 text-center text-white shadow-xs flex flex-col justify-center"
+                      style={{ background: blueGradient }}
+                    >
+                      <div className="font-extrabold leading-tight" style={sz(36)}>
                         <InlineText
-                          value={pt}
-                          onChange={onUpdateArrayItem ? (val) => onUpdateArrayItem('workEnvironmentPoints', idx, val) : undefined}
+                          value={stat.value}
+                          onChange={onUpdateListItem ? (val) => onUpdateListItem('whyChooseStats', idx, 'value', val) : undefined}
                           editMode={editMode}
                           multiline
-                          asBlock
-                          label={`Work Env Point ${idx + 1}`}
+                          label={`Why Card ${idx + 1} Value`}
+                          defaultBold
                           onFocusSection={() => onSelectSection?.('why')}
                         />
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </EditableRegion>
-
-            <PageFooter
-              companyName={templateData.companyName}
-              footerLabel={footerLabel}
-              pageNumber={envPageNumber}
-              sz={sz}
-              editMode={editMode}
-              onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
-              onFocusSection={() => onSelectSection?.('cover')}
-              className="mt-8 pt-3"
-            />
-          </section>
-        );
-      })()}
-
-      {/* ==================== PAGE 13: INDUSTRIES WE SERVE ==================== */}
-      {(() => {
-        pageNum += 1;
-        return (
-          <section ref={industriesRef} className="a4-page scroll-mt-24 px-13 py-10">
-            <EditableRegion
-              editMode={editMode}
-              label="Industries We Serve"
-              onEdit={() => onSelectSection?.('industries')}
-              className="flex-1"
-            >
-              <SectionHeading
-                title={templateData.industriesTitle || 'Industries We Serve'}
-                accent={accent}
-                sz={sz}
-                underlined
-                editMode={editMode}
-                onChange={onUpdateField ? (val) => onUpdateField('industriesTitle', val) : undefined}
-                label="Page 13 Heading"
-                onFocusSection={() => onSelectSection?.('industries')}
-              />
-
-              <div className="grid grid-cols-3 gap-4 mt-6">
-                {(templateData.industries || []).map((ind, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-lg bg-[#F8FAFC] border-l-[3px] p-4 min-h-[168px]"
-                    style={{ borderLeftColor: accent }}
-                  >
-                    <h3 className="font-bold leading-snug mb-2" style={{ color: accent, ...sz(15) }}>
-                      <InlineText
-                        value={ind.title}
-                        onChange={onUpdateListItem ? (val) => onUpdateListItem('industries', idx, 'title', val) : undefined}
-                        editMode={editMode}
-                        multiline
-                        label={`Industry ${idx + 1} Title`}
-                        defaultBold
-                        onFocusSection={() => onSelectSection?.('industries')}
-                      />
-                    </h3>
-                    <p className="text-slate-700 leading-[1.5]" style={sz(12.5)}>
-                      <InlineText
-                        value={ind.description}
-                        onChange={onUpdateListItem ? (val) => onUpdateListItem('industries', idx, 'description', val) : undefined}
-                        editMode={editMode}
-                        asBlock
-                        label={`Industry ${idx + 1} Description`}
-                        onFocusSection={() => onSelectSection?.('industries')}
-                      />
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </EditableRegion>
-          </section>
-        );
-      })()}
-
-      {/* ==================== PAGE 14: FEATURED CLIENT PROJECTS BY INDUSTRY ==================== */}
-      {(() => {
-        pageNum += 1;
-        const clientIndPageNumber = pageNum;
-        return (
-          <section className="a4-page scroll-mt-24 px-13 py-10 justify-start">
-            <EditableRegion
-              editMode={editMode}
-              label="Featured Client Highlights"
-              onEdit={() => onSelectSection?.('industries')}
-            >
-              <h2 className="font-bold text-slate-900 mb-4" style={sz(20)}>
-                <InlineText
-                  value={templateData.featuredClientsTitle || 'Featured Client Projects by Industry'}
-                  onChange={onUpdateField ? (val) => onUpdateField('featuredClientsTitle', val) : undefined}
-                  editMode={editMode}
-                  multiline
-                  label="Page 14 Heading"
-                  defaultBold
-                  onFocusSection={() => onSelectSection?.('industries')}
-                />
-              </h2>
-              <ul className="space-y-3">
-                {(templateData.featuredClientsByIndustry || []).map((line, idx) => {
-                  if (!hasText(line)) return null;
-                  return (
-                    <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(13.5)}>
-                      <span
-                        className="w-1.5 h-1.5 rounded-[1px] mt-2 shrink-0"
-                        style={{ backgroundColor: accent }}
-                      />
-                      <span className="flex-1 min-w-0">
+                      </div>
+                      <div className="font-normal text-blue-50 mt-2" style={sz(13.5)}>
                         <InlineText
-                          value={line}
-                          onChange={
-                            onUpdateArrayItem ? (val) => onUpdateArrayItem('featuredClientsByIndustry', idx, val) : undefined
-                          }
+                          value={stat.label}
+                          onChange={onUpdateListItem ? (val) => onUpdateListItem('whyChooseStats', idx, 'label', val) : undefined}
                           editMode={editMode}
                           multiline
-                          asBlock
-                          label={`Client Highlight ${idx + 1}`}
-                          onFocusSection={() => onSelectSection?.('industries')}
+                          label={`Why Card ${idx + 1} Label`}
+                          onFocusSection={() => onSelectSection?.('why')}
                         />
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </EditableRegion>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-10 gap-y-6 mt-8">
+                  {(templateData.whyChoosePillars || []).map((pillar, idx) => (
+                    <div key={idx}>
+                      <h3 className="font-bold text-slate-900 mb-2" style={sz(16.5)}>
+                        <InlineText
+                          value={pillar.title}
+                          onChange={onUpdateListItem ? (val) => onUpdateListItem('whyChoosePillars', idx, 'title', val) : undefined}
+                          editMode={editMode}
+                          multiline
+                          label={`Pillar ${idx + 1} Title`}
+                          defaultBold
+                          onFocusSection={() => onSelectSection?.('why')}
+                        />
+                      </h3>
+                      <ul className="space-y-2">
+                        {(pillar.bullets || []).map((bullet, bIdx) => {
+                          if (!hasText(bullet)) return null;
+                          return (
+                            <li key={bIdx} className="flex items-start gap-2 text-slate-700 leading-snug" style={sz(13)}>
+                              <span className="w-1 h-1 rounded-full bg-slate-700 mt-2 shrink-0" />
+                              <span className="flex-1 min-w-0">
+                                <InlineText
+                                  value={bullet}
+                                  onChange={
+                                    onUpdateListItem
+                                      ? (val) => {
+                                          const nextBullets = [...(pillar.bullets || [])];
+                                          nextBullets[bIdx] = val;
+                                          onUpdateListItem('whyChoosePillars', idx, 'bullets', nextBullets);
+                                        }
+                                      : undefined
+                                  }
+                                  editMode={editMode}
+                                  multiline
+                                  asBlock
+                                  label={`Pillar ${idx + 1} Bullet`}
+                                  onFocusSection={() => onSelectSection?.('why')}
+                                />
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </EditableRegion>
+
+              <EditableRegion
+                editMode={editMode}
+                label="Work Environment"
+                onEdit={() => onSelectSection?.('why')}
+                className="mt-9"
+              >
+                <div
+                  className="rounded-xl bg-[#F8FAFC] border-l-4 px-6 py-6"
+                  style={{ borderLeftColor: accent }}
+                >
+                  <h3 className="font-bold text-slate-900 mb-1.5" style={sz(18)}>
+                    <InlineText
+                      value={templateData.workEnvironmentTitle || 'Professional Work Environment'}
+                      onChange={onUpdateField ? (val) => onUpdateField('workEnvironmentTitle', val) : undefined}
+                      editMode={editMode}
+                      multiline
+                      label="Work Environment Heading"
+                      defaultBold
+                      onFocusSection={() => onSelectSection?.('why')}
+                    />
+                  </h3>
+                  <p className="text-slate-700 mb-3 leading-relaxed" style={sz(13.5)}>
+                    <InlineText
+                      value={templateData.workEnvironmentSubtitle}
+                      onChange={onUpdateField ? (val) => onUpdateField('workEnvironmentSubtitle', val) : undefined}
+                      editMode={editMode}
+                      asBlock
+                      label="Work Environment Subtitle"
+                      onFocusSection={() => onSelectSection?.('why')}
+                    />
+                  </p>
+                  <ul className="space-y-2">
+                    {(templateData.workEnvironmentPoints || []).map((pt, idx) => {
+                      if (!hasText(pt)) return null;
+                      return (
+                        <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(13.5)}>
+                          <span
+                            className="w-1.5 h-1.5 rounded-[1px] mt-2 shrink-0"
+                            style={{ backgroundColor: accent }}
+                          />
+                          <span className="flex-1 min-w-0">
+                            <InlineText
+                              value={pt}
+                              onChange={onUpdateArrayItem ? (val) => onUpdateArrayItem('workEnvironmentPoints', idx, val) : undefined}
+                              editMode={editMode}
+                              multiline
+                              asBlock
+                              label={`Work Env Point ${idx + 1}`}
+                              onFocusSection={() => onSelectSection?.('why')}
+                            />
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </EditableRegion>
+            </div>
 
             <PageFooter
               companyName={templateData.companyName}
               footerLabel={footerLabel}
-              pageNumber={clientIndPageNumber}
+              pageNumber={whyPageNumber}
               sz={sz}
               editMode={editMode}
               onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
               onFocusSection={() => onSelectSection?.('cover')}
-              className="mt-8 pt-3"
             />
           </section>
         );
       })()}
 
-      {/* ==================== PAGE 15: LET'S BUILD YOUR NEXT DIGITAL SOLUTION ==================== */}
+      {/* ==================== INDUSTRIES WE SERVE & FEATURED CLIENT HIGHLIGHTS ==================== */}
       {(() => {
         pageNum += 1;
+        const industriesPageNumber = pageNum;
         return (
-          <section ref={ctaRef} className="a4-page scroll-mt-24 px-13 py-11">
+          <section ref={industriesRef} className="a4-page scroll-mt-24 px-13 py-9">
+            <div className="flex-1 flex flex-col pb-3">
+              <EditableRegion
+                editMode={editMode}
+                label="Industries We Serve"
+                onEdit={() => onSelectSection?.('industries')}
+              >
+                <SectionHeading
+                  title={templateData.industriesTitle || 'Industries We Serve'}
+                  accent={accent}
+                  sz={sz}
+                  underlined
+                  editMode={editMode}
+                  onChange={onUpdateField ? (val) => onUpdateField('industriesTitle', val) : undefined}
+                  label="Industries Heading"
+                  onFocusSection={() => onSelectSection?.('industries')}
+                />
+
+                <div className="grid grid-cols-3 gap-4 mt-5">
+                  {(templateData.industries || []).map((ind, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-lg bg-[#F8FAFC] border-l-[3px] p-4 min-h-[142px]"
+                      style={{ borderLeftColor: accent }}
+                    >
+                      <h3 className="font-bold leading-snug mb-1.5" style={{ color: accent, ...sz(15.5) }}>
+                        <InlineText
+                          value={ind.title}
+                          onChange={onUpdateListItem ? (val) => onUpdateListItem('industries', idx, 'title', val) : undefined}
+                          editMode={editMode}
+                          multiline
+                          label={`Industry ${idx + 1} Title`}
+                          defaultBold
+                          onFocusSection={() => onSelectSection?.('industries')}
+                        />
+                      </h3>
+                      <p className="text-slate-700 leading-[1.48]" style={sz(13.5)}>
+                        <InlineText
+                          value={ind.description}
+                          onChange={onUpdateListItem ? (val) => onUpdateListItem('industries', idx, 'description', val) : undefined}
+                          editMode={editMode}
+                          asBlock
+                          label={`Industry ${idx + 1} Description`}
+                          onFocusSection={() => onSelectSection?.('industries')}
+                        />
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </EditableRegion>
+
+              <EditableRegion
+                editMode={editMode}
+                label="Featured Client Highlights"
+                onEdit={() => onSelectSection?.('industries')}
+                className="mt-10"
+              >
+                <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 px-6 py-5">
+                  <h3 className="font-bold text-slate-900 mb-3.5" style={sz(18)}>
+                    <InlineText
+                      value={templateData.featuredClientsTitle || 'Featured Client Projects by Industry'}
+                      onChange={onUpdateField ? (val) => onUpdateField('featuredClientsTitle', val) : undefined}
+                      editMode={editMode}
+                      multiline
+                      label="Featured Clients Heading"
+                      defaultBold
+                      onFocusSection={() => onSelectSection?.('industries')}
+                    />
+                  </h3>
+                  <ul className="space-y-2.5">
+                    {(templateData.featuredClientsByIndustry || []).map((line, idx) => {
+                      if (!hasText(line)) return null;
+                      return (
+                        <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(13.5)}>
+                          <span
+                            className="w-1.5 h-1.5 rounded-[1px] mt-2 shrink-0"
+                            style={{ backgroundColor: accent }}
+                          />
+                          <span className="flex-1 min-w-0">
+                            <InlineText
+                              value={line}
+                              onChange={
+                                onUpdateArrayItem ? (val) => onUpdateArrayItem('featuredClientsByIndustry', idx, val) : undefined
+                              }
+                              editMode={editMode}
+                              multiline
+                              asBlock
+                              label={`Client Highlight ${idx + 1}`}
+                              onFocusSection={() => onSelectSection?.('industries')}
+                            />
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </EditableRegion>
+            </div>
+
+            <PageFooter
+              companyName={templateData.companyName}
+              footerLabel={footerLabel}
+              pageNumber={industriesPageNumber}
+              sz={sz}
+              editMode={editMode}
+              onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
+              onFocusSection={() => onSelectSection?.('cover')}
+            />
+          </section>
+        );
+      })()}
+
+      {/* ==================== LET'S BUILD YOUR NEXT DIGITAL SOLUTION ==================== */}
+      {(() => {
+        pageNum += 1;
+        const ctaPageNumber = pageNum;
+        return (
+          <section ref={ctaRef} className="a4-page scroll-mt-24 px-13 py-9">
             <EditableRegion
               editMode={editMode}
               label="Closing Solution CTA"
               onEdit={() => onSelectSection?.('cta')}
-              className="flex-1"
+              className="flex-1 flex flex-col pb-4"
             >
               <SectionHeading
                 title={templateData.closingTitle || "Let's Build Your Next Digital Solution"}
@@ -1747,25 +1763,25 @@ export default function PortfolioTemplate({
                 underlined
                 editMode={editMode}
                 onChange={onUpdateField ? (val) => onUpdateField('closingTitle', val) : undefined}
-                label="Page 15 Heading"
+                label="Closing Solution Heading"
                 onFocusSection={() => onSelectSection?.('cta')}
               />
-              <p className="text-slate-700 leading-[1.6] mt-4 mb-10" style={sz(14)}>
+              <p className="text-slate-700 leading-[1.65] mt-3 mb-7" style={sz(14.5)}>
                 <InlineText
                   value={templateData.closingSubtitle}
                   onChange={onUpdateField ? (val) => onUpdateField('closingSubtitle', val) : undefined}
                   editMode={editMode}
                   asBlock
-                  label="Page 15 Subtitle"
+                  label="Closing Solution Subtitle"
                   onFocusSection={() => onSelectSection?.('cta')}
                 />
               </p>
 
               <div
-                className="rounded-xl px-10 py-14 text-white text-center shadow-xs"
+                className="flex-1 flex flex-col justify-center rounded-xl px-12 py-12 text-white text-center shadow-xs"
                 style={{ background: blueGradient }}
               >
-                <h3 className="font-bold" style={sz(26)}>
+                <h3 className="font-bold" style={sz(28)}>
                   <InlineText
                     value={templateData.ctaBoxTitle || 'Ready to Get Started?'}
                     onChange={onUpdateField ? (val) => onUpdateField('ctaBoxTitle', val) : undefined}
@@ -1776,7 +1792,7 @@ export default function PortfolioTemplate({
                     onFocusSection={() => onSelectSection?.('cta')}
                   />
                 </h3>
-                <p className="text-blue-50 mt-3 max-w-lg mx-auto leading-relaxed" style={sz(13.5)}>
+                <p className="text-blue-50 mt-3.5 max-w-lg mx-auto leading-relaxed" style={sz(14.5)}>
                   <InlineText
                     value={templateData.ctaBoxSubtitle}
                     onChange={onUpdateField ? (val) => onUpdateField('ctaBoxSubtitle', val) : undefined}
@@ -1788,8 +1804,8 @@ export default function PortfolioTemplate({
                 </p>
 
                 <div
-                  className="mt-7 rounded-xl bg-white/15 border border-white/15 p-7 text-left space-y-3 max-w-lg mx-auto"
-                  style={sz(14.5)}
+                  className="mt-8 w-full rounded-xl bg-white/15 border border-white/15 p-8 text-left space-y-3.5 max-w-lg mx-auto"
+                  style={sz(15)}
                 >
                   {(editMode || hasText(templateData.companyEmail)) && (
                     <div className="flex items-center gap-2.5">
@@ -1858,7 +1874,7 @@ export default function PortfolioTemplate({
                 </div>
 
                 {(editMode || hasText(templateData.freelancerUrl)) && (
-                  <div className="mt-7 text-blue-50" style={sz(14)}>
+                  <div className="mt-8 text-blue-50" style={sz(14.5)}>
                     <div className="font-bold text-white">Freelancer.com Profile (Top 3% Verified):</div>
                     <div className="mt-1">
                       <InlineText
@@ -1874,22 +1890,33 @@ export default function PortfolioTemplate({
                 )}
               </div>
             </EditableRegion>
+
+            <PageFooter
+              companyName={templateData.companyName}
+              footerLabel={footerLabel}
+              pageNumber={ctaPageNumber}
+              sz={sz}
+              editMode={editMode}
+              onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
+              onFocusSection={() => onSelectSection?.('cover')}
+            />
           </section>
         );
       })()}
 
-      {/* ==================== PAGE 16: WHAT TO EXPECT & WHY REACH OUT ==================== */}
+      {/* ==================== WHAT TO EXPECT & WHY REACH OUT ==================== */}
       {(() => {
         pageNum += 1;
         const expectPageNumber = pageNum;
         return (
-          <section className="a4-page scroll-mt-24 px-13 py-10 justify-start">
+          <section className="a4-page scroll-mt-24 px-13 py-9">
             <EditableRegion
               editMode={editMode}
               label="What to Expect & Mission"
               onEdit={() => onSelectSection?.('cta')}
+              className="flex-1 flex flex-col pb-3"
             >
-              <h2 className="font-bold text-slate-900 mb-4" style={sz(20)}>
+              <h2 className="font-bold text-slate-900 mb-5" style={sz(22)}>
                 <InlineText
                   value={templateData.whatToExpectTitle || 'What to Expect'}
                   onChange={onUpdateField ? (val) => onUpdateField('whatToExpectTitle', val) : undefined}
@@ -1900,10 +1927,10 @@ export default function PortfolioTemplate({
                   onFocusSection={() => onSelectSection?.('cta')}
                 />
               </h2>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-4.5">
                 {(templateData.whatToExpectSteps || []).map((step, idx) => (
-                  <div key={idx} className="rounded-xl border border-slate-200 bg-white p-5">
-                    <div className="font-bold" style={{ color: accent, ...sz(16) }}>
+                  <div key={idx} className="rounded-xl border border-slate-200 bg-white p-6">
+                    <div className="font-bold" style={{ color: accent, ...sz(16.5) }}>
                       <InlineText
                         value={step.title}
                         onChange={onUpdateListItem ? (val) => onUpdateListItem('whatToExpectSteps', idx, 'title', val) : undefined}
@@ -1914,7 +1941,7 @@ export default function PortfolioTemplate({
                         onFocusSection={() => onSelectSection?.('cta')}
                       />
                     </div>
-                    <div className="text-slate-600 mt-1.5 leading-relaxed" style={sz(13.5)}>
+                    <div className="text-slate-600 mt-2 leading-relaxed" style={sz(14)}>
                       <InlineText
                         value={step.description}
                         onChange={onUpdateListItem ? (val) => onUpdateListItem('whatToExpectSteps', idx, 'description', val) : undefined}
@@ -1928,8 +1955,8 @@ export default function PortfolioTemplate({
                 ))}
               </div>
 
-              <div className="mt-8">
-                <h3 className="font-bold text-slate-900 mb-3" style={sz(19)}>
+              <div className="mt-10">
+                <h3 className="font-bold text-slate-900 mb-4" style={sz(20)}>
                   <InlineText
                     value={templateData.whyReachOutTitle || 'Why Reach Out?'}
                     onChange={onUpdateField ? (val) => onUpdateField('whyReachOutTitle', val) : undefined}
@@ -1940,11 +1967,11 @@ export default function PortfolioTemplate({
                     onFocusSection={() => onSelectSection?.('cta')}
                   />
                 </h3>
-                <ul className="space-y-2.5">
+                <ul className="space-y-4">
                   {(templateData.whyReachOutPoints || []).map((pt, idx) => {
                     if (!hasText(pt)) return null;
                     return (
-                      <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(13.5)}>
+                      <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(14.5)}>
                         <span
                           className="w-1.5 h-1.5 rounded-[1px] mt-2 shrink-0"
                           style={{ backgroundColor: accent }}
@@ -1966,8 +1993,8 @@ export default function PortfolioTemplate({
                 </ul>
               </div>
 
-              <div className="mt-9 rounded-xl bg-[#F8FAFC] px-8 py-8 text-center">
-                <div className="font-bold" style={{ color: accent, ...sz(17.5) }}>
+              <div className="mt-10 flex-1 flex flex-col justify-center rounded-xl bg-[#F8FAFC] border border-slate-200/80 px-10 py-10 text-center">
+                <div className="font-bold" style={{ color: accent, ...sz(19) }}>
                   <InlineText
                     value={templateData.missionBannerTitle || 'Your Success is Our Mission'}
                     onChange={onUpdateField ? (val) => onUpdateField('missionBannerTitle', val) : undefined}
@@ -1978,7 +2005,7 @@ export default function PortfolioTemplate({
                     onFocusSection={() => onSelectSection?.('cta')}
                   />
                 </div>
-                <p className="text-slate-700 mt-3 leading-[1.6] max-w-xl mx-auto" style={sz(13.5)}>
+                <p className="text-slate-700 mt-3.5 leading-[1.7] max-w-xl mx-auto" style={sz(14.5)}>
                   <InlineText
                     value={templateData.missionBannerText}
                     onChange={onUpdateField ? (val) => onUpdateField('missionBannerText', val) : undefined}
@@ -1989,7 +2016,7 @@ export default function PortfolioTemplate({
                   />
                 </p>
                 {(editMode || hasText(templateData.missionBannerCta)) && (
-                  <div className="font-bold mt-4" style={{ color: accent, ...sz(15) }}>
+                  <div className="font-bold mt-5" style={{ color: accent, ...sz(16) }}>
                     <InlineText
                       value={templateData.missionBannerCta}
                       onChange={onUpdateField ? (val) => onUpdateField('missionBannerCta', val) : undefined}
@@ -2012,16 +2039,15 @@ export default function PortfolioTemplate({
               editMode={editMode}
               onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
               onFocusSection={() => onSelectSection?.('cover')}
-              className="mt-8 pt-3"
             />
           </section>
         );
       })()}
 
-      {/* ==================== PAGE 17: BACK COVER ==================== */}
+      {/* ==================== BACK COVER ==================== */}
       <section
         ref={backRef}
-        className="a4-page scroll-mt-24 px-14 pt-28 pb-12 text-white"
+        className="a4-page scroll-mt-24 px-14 pt-24 pb-10 text-white"
         style={{ background: blueGradient }}
       >
         <div className="flex flex-col items-center text-center">
