@@ -14,3 +14,4 @@ dist/
 # Logs aur OS files
 npm-debug.log*
 .DS_Store
+*.pdf
