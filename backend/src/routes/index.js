@@ -4,7 +4,6 @@ const projectRoutes = require('./projectRoutes');
 const templateRoutes = require('./templateRoutes');
 const portfolioRoutes = require('./portfolioRoutes');
 const uploadRoutes = require('./uploadRoutes');
-const { isCloudinaryConfigured } = require('../config/cloudinary');
 const { sendSuccess } = require('../utils/response');
 
 const router = express.Router();
@@ -13,7 +12,7 @@ router.get('/health', (_req, res) => {
   return sendSuccess(
     res,
     {
-      cloudinaryConfigured: isCloudinaryConfigured(),
+      storage: 'local',
       timestamp: new Date().toISOString(),
     },
     'Portfolio Builder API is healthy'

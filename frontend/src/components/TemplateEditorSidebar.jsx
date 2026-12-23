@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   RotateCcw,
   CheckSquare,
@@ -8,9 +8,12 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
+  Search,
+  X,
 } from 'lucide-react';
 import { hasRichHtmlTags, splitRichCommaList, stripRichText } from '../utils/richText';
 import { TITLE_INVALID_CHARS_REGEX, validateProjectTitle } from '../utils/validation';
+import Pagination, { usePagination } from './Pagination';
 
 const PRESET_COLORS = ['#0066CC', '#0B63CE', '#1D4ED8', '#0284C7', '#0F766E', '#334155'];
 
@@ -68,8 +71,43 @@ export default function TemplateEditorSidebar({
   setTemplateData,
 }) {
   const [titleHint, setTitleHint] = useState('');
+  const [projectSearch, setProjectSearch] = useState('');
   const currentIdx = Math.max(0, EDITOR_SECTIONS.findIndex((s) => s.id === activeTab));
   const currentSection = EDITOR_SECTIONS[currentIdx] || EDITOR_SECTIONS[0];
+
+  const filteredCategoryProjects = useMemo(() => {
+    const q = projectSearch.trim().toLowerCase();
+    if (!q) return allCategoryProjects;
+    const terms = q.split(/\s+/).filter(Boolean);
+    return allCategoryProjects.filter((proj) => {
+      const haystack = [
+        plain(proj.title),
+        plain(proj.description),
+        plain(proj.challenge),
+        plain(proj.solution),
+        proj.category?.name || '',
+        ...(proj.techStack || []).map((t) => plain(t)),
+        ...(proj.highlights || []).map((h) => plain(h)),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return terms.every((term) => haystack.includes(term));
+    });
+  }, [allCategoryProjects, projectSearch]);
+
+  const {
+    currentPage: projectPage,
+    pageSize: projectPageSize,
+    totalItems: projectTotalItems,
+    totalPages: projectTotalPages,
+    paginatedItems: paginatedCategoryProjects,
+    setPage: setProjectPage,
+    resetPage: resetProjectPage,
+  } = usePagination(filteredCategoryProjects, { defaultPageSize: 8 });
+
+  useEffect(() => {
+    resetProjectPage();
+  }, [projectSearch, allCategoryProjects, resetProjectPage]);
 
   const updateField = (key, value) => {
     setTemplateData((prev) => ({ ...prev, [key]: value }));
@@ -587,13 +625,38 @@ export default function TemplateEditorSidebar({
                 </select>
               </div>
 
+              <div className="relative mb-2">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={projectSearch}
+                  onChange={(e) => setProjectSearch(e.target.value)}
+                  placeholder="Search project to select..."
+                  className="w-full pl-8 pr-8 py-1.5 rounded-lg border border-slate-200 bg-slate-50/50 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                />
+                {projectSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setProjectSearch('')}
+                    title="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
               <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1">
                 {allCategoryProjects.length === 0 ? (
                   <div className="p-4 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-500">
                     No projects in this category yet.
                   </div>
+                ) : filteredCategoryProjects.length === 0 ? (
+                  <div className="p-4 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                    No matching projects found.
+                  </div>
                 ) : (
-                  allCategoryProjects.map((proj) => {
+                  paginatedCategoryProjects.map((proj) => {
                     const checked = selectedProjectIds.includes(proj._id);
                     return (
                       <button
@@ -622,6 +685,16 @@ export default function TemplateEditorSidebar({
                   })
                 )}
               </div>
+
+              <Pagination
+                compact
+                currentPage={projectPage}
+                totalPages={projectTotalPages}
+                totalItems={projectTotalItems}
+                pageSize={projectPageSize}
+                onPageChange={setProjectPage}
+                itemLabel="projects"
+              />
             </div>
           </div>
         )}

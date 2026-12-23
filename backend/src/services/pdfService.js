@@ -35,7 +35,7 @@ const paginateTestimonials = (testimonials = []) => {
     const lines = Math.max(1, Math.ceil(plainQuote.length / 76));
     const hasMeta = stripRichText(review?.meta || '').length > 0;
     const itemH = 68 + lines * 20 + (hasMeta ? 18 : 0);
-    const maxBudget = pages.length === 0 ? 875 : 975;
+    const maxBudget = pages.length === 0 ? 875 : 915;
     const gap = current.length > 0 ? 12 : 0;
 
     if (current.length > 0 && usedHeight + gap + itemH > maxBudget) {
@@ -144,7 +144,7 @@ const buildFallbackHtml = (portfolio) => {
             ${hasText(proj.clientQuote) ? `<div class="quote-box" style="margin-top:auto;"><div style="color:#f59e0b;">★★★★★</div><p>${formatRichHtml(proj.clientQuote)}</p></div>` : ''}
           </div>
         </div>
-        ${isFirst ? footer(pNum) : ''}
+        ${footer(pNum)}
       </section>`;
     })
     .join('');
@@ -161,7 +161,7 @@ const buildFallbackHtml = (portfolio) => {
           ${isFirst ? `<h2 class="sec-h" style="margin-bottom:12px;">${formatRichHtml(t.testimonialsTitle || 'Client Testimonials')}</h2><p class="body-p" style="margin-bottom:14px;">${formatRichHtml(t.testimonialsSubtitle || '')}</p>` : ''}
           ${reviews.map((rev) => `<div class="quote-box" style="margin-top:0;margin-bottom:12px;padding:12px 15px;"><div style="color:#f59e0b;">★★★★★</div><p style="margin:5px 0;font-size:${sz(13)};line-height:1.5;">"${formatRichHtml(rev.quote)}"</p><div style="color:${accent};font-weight:700;font-size:${sz(14)};">${formatRichHtml(rev.author)}</div><div style="color:#64748b;font-size:${sz(12)};">${formatRichHtml(rev.meta || '')}</div></div>`).join('')}
         </div>
-        ${isLast ? footer(pNum) : ''}
+        ${footer(pNum)}
       </section>`;
     })
     .join('');
@@ -192,20 +192,20 @@ const buildFallbackHtml = (portfolio) => {
     .callout { background: #f8fafc; border-left: 4px solid ${accent}; padding: 18px 20px; border-radius: 0 8px 8px 0; font-size: ${sz(16)}; line-height: 1.6; }
     .blue-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 24px 0; }
     .blue-stat { background: linear-gradient(150deg, ${accent}, #1845A6); color: #fff; border-radius: 12px; padding: 30px 12px; text-align: center; }
-    .page-summary .callout { padding: 28px 22px; line-height: 1.7; }
-    .page-summary .body-p { line-height: 1.7; }
-    .page-summary .blue-stats { margin: 48px 0 44px; }
-    .page-summary .blue-stat { padding: 48px 12px; }
+    .page-summary .callout { padding: 24px 22px; line-height: 1.65; }
+    .page-summary .body-p { line-height: 1.65; }
+    .page-summary .blue-stats { margin: 32px 0 30px; }
+    .page-summary .blue-stat { padding: 36px 12px; }
     .page-summary .bullets { line-height: 1.45; }
-    .page-summary .bullets li { margin-bottom: 19px; }
+    .page-summary .bullets li { margin-bottom: 13px; }
     .page-summary .bullets li:last-child { margin-bottom: 0; }
     .tech-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 8px; }
     .tech-cell { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 9px 6px; text-align: center; font-size: ${sz(12.5)}; }
-    .page-tech .tech-grid { gap: 12px; margin-top: 0; }
-    .page-tech .tech-cell { padding: 13px 6px; }
-    .page-tech h4.sub-h { margin: 0 0 10px; }
-    .page-tech .bullets { line-height: 1.45; }
-    .page-tech .bullets li { margin-bottom: 14px; }
+    .page-tech .tech-grid { gap: 10px; margin-top: 0; }
+    .page-tech .tech-cell { padding: 10px 6px; }
+    .page-tech h4.sub-h { margin: 0 0 8px; }
+    .page-tech .bullets { line-height: 1.42; }
+    .page-tech .bullets li { margin-bottom: 10px; }
     .page-tech .bullets li:last-child { margin-bottom: 0; }
     .srv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
     .srv-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; }
@@ -223,7 +223,8 @@ const buildFallbackHtml = (portfolio) => {
     .case-card .sub-h { margin-top: 0; font-size: ${sz(16)}; }
     .body-p { font-size: ${sz(13.5)}; color: #334155; line-height: 1.55; }
     .case-card .body-p { font-size: ${sz(15)}; line-height: 1.48; }
-    .bullets { padding-left: 18px; font-size: ${sz(13)}; color: #334155; line-height: 1.6; }
+    .bullets { padding-left: 18px; font-size: ${sz(13)}; color: #334155; line-height: 1.6; list-style-type: disc; }
+    .bullets li::marker { color: ${accent}; }
     .case-card .bullets { font-size: ${sz(15)}; line-height: 1.45; }
     .quote-box { background: #f8fafc; border-left: 4px solid #10b981; border-radius: 0 8px 8px 0; padding: 14px 16px; margin-top: 8px; font-size: ${sz(12.5)}; font-style: italic; }
     .case-card .quote-box { font-size: ${sz(13.5)}; }
@@ -254,26 +255,28 @@ const buildFallbackHtml = (portfolio) => {
     </div>
   </section>
 
-  <section class="page page-summary">
-    <div>
-      <h2 class="sec-h" style="margin-bottom:22px;">${formatRichHtml(t.aboutTitle || 'Executive Summary')}</h2>
-      <div class="callout"><p>${formatRichHtml(t.aboutDescription || '')}</p><p style="margin-top:16px;">${formatRichHtml(t.aboutSecondaryDescription || '')}</p></div>
-      <h3 class="sub-h" style="margin-top:32px;margin-bottom:10px;font-size:${sz(19.5)};">${formatRichHtml(t.missionTitle || 'Our Mission')}</h3>
+  <section class="page page-summary" style="padding:10mm 14mm;">
+    <div style="flex:1;padding-bottom:10px;">
+      <h2 class="sec-h" style="margin-bottom:20px;">${formatRichHtml(t.aboutTitle || 'Executive Summary')}</h2>
+      <div class="callout"><p>${formatRichHtml(t.aboutDescription || '')}</p><p style="margin-top:14px;">${formatRichHtml(t.aboutSecondaryDescription || '')}</p></div>
+      <h3 class="sub-h" style="margin-top:24px;margin-bottom:8px;font-size:${sz(19.5)};">${formatRichHtml(t.missionTitle || 'Our Mission')}</h3>
       <p class="body-p" style="font-size:${sz(14)};">${formatRichHtml(t.missionDescription || '')}</p>
       <div class="blue-stats">${(t.summaryStats || []).slice(0, 3).map((s) => `<div class="blue-stat"><div style="font-size:${sz(41.5)};font-weight:800;">${formatRichHtml(s.value)}</div><div style="font-size:${sz(14)};margin-top:12px;">${formatRichHtml(s.label)}</div></div>`).join('')}</div>
-      <h3 class="sub-h" style="margin-top:0;margin-bottom:18px;font-size:${sz(19.5)};">${formatRichHtml(t.achievementsTitle || 'Key Achievements')}</h3>
+      <h3 class="sub-h" style="margin-top:0;margin-bottom:14px;font-size:${sz(19.5)};">${formatRichHtml(t.achievementsTitle || 'Key Achievements')}</h3>
       <ul class="bullets" style="font-size:${sz(14)};">${(t.achievements || []).filter(hasText).map((a) => `<li>${formatRichHtml(a)}</li>`).join('')}</ul>
     </div>
+    ${footer(2)}
   </section>
 
-  <section class="page page-tech">
-    <div>
-      <h2 style="font-size:${sz(28)};font-weight:800;color:${accent};margin-bottom:14px;">${formatRichHtml(t.techStackTitle || 'Technology Stack')}</h2>
-      <p class="body-p" style="margin-bottom:22px;line-height:1.6;font-size:${sz(14)};">${formatRichHtml(t.techStackSubtitle || '')}</p>
-      ${(t.techGroups || []).map((g) => `<div style="margin-bottom:22px;"><h4 class="sub-h" style="font-size:${sz(17.5)};">${formatRichHtml(g.category)}</h4><div class="tech-grid">${(g.items || []).filter(hasText).map((item) => `<div class="tech-cell">${formatRichHtml(item)}</div>`).join('')}</div></div>`).join('')}
-      <h3 class="sub-h" style="color:${accent};font-size:${sz(19.5)};margin-top:26px;margin-bottom:14px;">${formatRichHtml(t.specializedSkillsTitle || 'Specialized Skills')}</h3>
+  <section class="page page-tech" style="padding:9mm 14mm;">
+    <div style="flex:1;padding-bottom:10px;">
+      <h2 class="sec-h" style="margin-bottom:14px;">${formatRichHtml(t.techStackTitle || 'Technology Stack')}</h2>
+      <p class="body-p" style="margin-bottom:16px;line-height:1.55;font-size:${sz(14)};">${formatRichHtml(t.techStackSubtitle || '')}</p>
+      ${(t.techGroups || []).map((g) => `<div style="margin-bottom:16px;"><h4 class="sub-h" style="font-size:${sz(17.5)};">${formatRichHtml(g.category)}</h4><div class="tech-grid">${(g.items || []).filter(hasText).map((item) => `<div class="tech-cell">${formatRichHtml(item)}</div>`).join('')}</div></div>`).join('')}
+      <h3 class="sub-h" style="color:${accent};font-size:${sz(19.5)};margin-top:18px;margin-bottom:10px;">${formatRichHtml(t.specializedSkillsTitle || 'Specialized Skills')}</h3>
       <ul class="bullets" style="font-size:${sz(14)};">${(t.specializedSkills || []).filter(hasText).map((s) => `<li>${formatRichHtml(s)}</li>`).join('')}</ul>
     </div>
+    ${footer(3)}
   </section>
 
   <section class="page">
@@ -317,30 +320,30 @@ const buildFallbackHtml = (portfolio) => {
 
   <section class="page" style="padding:10mm 14mm;">
     <div style="flex:1;display:flex;flex-direction:column;padding-bottom:14px;">
-      <h2 class="sec-h" style="margin-bottom:12px;">${formatRichHtml(t.closingTitle || "Let's Build Your Next Digital Solution")}</h2>
-      <p class="body-p" style="margin:0 0 24px;font-size:${sz(14.5)};line-height:1.65;">${formatRichHtml(t.closingSubtitle || '')}</p>
-      <div style="flex:1;display:flex;flex-direction:column;justify-content:center;background:linear-gradient(150deg,${accent},#1845A6);color:#fff;border-radius:12px;padding:42px 32px;text-align:center;">
+      <h2 class="sec-h" style="margin-bottom:14px;">${formatRichHtml(t.closingTitle || "Let's Build Your Next Digital Solution")}</h2>
+      <p class="body-p" style="margin:0 0 56px;font-size:${sz(15)};line-height:1.7;">${formatRichHtml(t.closingSubtitle || '')}</p>
+      <div style="background:linear-gradient(150deg,${accent},#1845A6);color:#fff;border-radius:12px;padding:46px 36px;text-align:center;">
         <h3 style="font-size:${sz(28)};margin-bottom:12px;">${formatRichHtml(t.ctaBoxTitle || 'Ready to Get Started?')}</h3>
-        <p style="font-size:${sz(14.5)};margin:0 auto 26px;max-width:500px;line-height:1.6;">${formatRichHtml(t.ctaBoxSubtitle || '')}</p>
+        <p style="font-size:${sz(14.5)};margin:0 auto 28px;max-width:500px;line-height:1.6;">${formatRichHtml(t.ctaBoxSubtitle || '')}</p>
         <div style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.15);border-radius:12px;padding:26px 28px;text-align:left;width:100%;max-width:480px;margin:0 auto;font-size:${sz(15)};line-height:2;">
           <div><strong>Email:</strong> ${formatRichHtml(t.companyEmail)}</div>
           <div><strong>Phone:</strong> ${formatRichHtml(t.companyPhone)}</div>
           <div><strong>Website:</strong> ${formatRichHtml(t.companyWebsite)}</div>
           <div><strong>Office:</strong> ${formatRichHtml(t.companyLocation)}</div>
         </div>
-        ${hasText(t.freelancerUrl) ? `<div style="margin-top:26px;font-size:${sz(14.5)};"><strong>Freelancer.com Profile (Top 3% Verified):</strong><br/>${formatRichHtml(t.freelancerUrl)}</div>` : ''}
+        ${hasText(t.freelancerUrl) ? `<div style="margin-top:28px;font-size:${sz(14.5)};"><strong>Freelancer.com Profile (Top 3% Verified):</strong><br/>${formatRichHtml(t.freelancerUrl)}</div>` : ''}
       </div>
     </div>
     ${footer(ctaPageNum)}
   </section>
 
-  <section class="page page-expect" style="padding:10mm 14mm;">
-    <div style="flex:1;display:flex;flex-direction:column;padding-bottom:12px;">
-      <h2 class="sub-h" style="font-size:${sz(22)};margin-top:0;margin-bottom:18px;">${formatRichHtml(t.whatToExpectTitle || 'What to Expect')}</h2>
-      <div class="srv-grid" style="gap:18px;">${(t.whatToExpectSteps || []).map((st) => `<div class="srv-card" style="padding:22px;"><strong style="color:${accent};font-size:${sz(16.5)};">${formatRichHtml(st.title)}</strong><p class="body-p" style="margin-top:8px;font-size:${sz(14)};">${formatRichHtml(st.description)}</p></div>`).join('')}</div>
-      <h3 class="sub-h" style="font-size:${sz(20)};margin-top:36px;margin-bottom:14px;">${formatRichHtml(t.whyReachOutTitle || 'Why Reach Out?')}</h3>
-      <ul class="bullets" style="font-size:${sz(14.5)};line-height:1.5;">${(t.whyReachOutPoints || []).filter(hasText).map((pt) => `<li>${formatRichHtml(pt)}</li>`).join('')}</ul>
-      <div style="margin-top:36px;flex:1;display:flex;flex-direction:column;justify-content:center;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:32px 30px;text-align:center;">
+  <section class="page page-expect" style="padding:9mm 14mm;">
+    <div style="flex:1;display:flex;flex-direction:column;padding-bottom:10px;">
+      <h2 class="sec-h" style="margin-bottom:18px;">${formatRichHtml(t.whatToExpectTitle || 'What to Expect')}</h2>
+      <div class="srv-grid" style="gap:16px;">${(t.whatToExpectSteps || []).map((st) => `<div class="srv-card" style="padding:20px;"><strong style="color:${accent};font-size:${sz(16.5)};">${formatRichHtml(st.title)}</strong><p class="body-p" style="margin-top:6px;font-size:${sz(14)};">${formatRichHtml(st.description)}</p></div>`).join('')}</div>
+      <h3 class="sub-h" style="font-size:${sz(20)};margin-top:28px;margin-bottom:12px;">${formatRichHtml(t.whyReachOutTitle || 'Why Reach Out?')}</h3>
+      <ul class="bullets" style="font-size:${sz(14.5)};line-height:1.48;">${(t.whyReachOutPoints || []).filter(hasText).map((pt) => `<li>${formatRichHtml(pt)}</li>`).join('')}</ul>
+      <div style="margin-top:28px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:28px 30px;text-align:center;">
         <div style="color:${accent};font-weight:700;font-size:${sz(19)};">${formatRichHtml(t.missionBannerTitle || 'Your Success is Our Mission')}</div>
         <p class="body-p" style="margin:12px auto 0;max-width:540px;font-size:${sz(14.5)};line-height:1.7;">${formatRichHtml(t.missionBannerText || '')}</p>
         <div style="color:${accent};font-weight:700;font-size:${sz(16)};margin-top:16px;">${formatRichHtml(t.missionBannerCta || '')}</div>
@@ -349,20 +352,24 @@ const buildFallbackHtml = (portfolio) => {
     ${footer(expectPageNum)}
   </section>
 
-  <section class="page cover">
+  <section class="page cover" style="justify-content:flex-start;">
     <div>
       <h2 style="font-size:${sz(44)};font-weight:800;text-transform:uppercase;line-height:1.35;">${formatRichHtml(t.coverTitle || t.companyName)}</h2>
       <p style="margin-top:20px;font-size:${sz(20)};">${formatRichHtml(t.backCoverTagline || '')}</p>
       <div class="cover-grid">
-        ${(t.backCoverStats || []).slice(0, 4).map((s) => `<div class="glass"><div style="font-size:${sz(38)};font-weight:800;">${formatRichHtml(s.value)}</div><div style="font-size:${sz(14)};margin-top:10px;">${formatRichHtml(s.label)}</div></div>`).join('')}
+        ${(t.backCoverStats || []).slice(0, 4).map((s) => `<div class="glass" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 18px;"><div style="font-size:${sz(36)};font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px;">${s.icon === 'star' ? '<span style="color:#fbbf24;">★</span>' : s.icon === 'trophy' ? '<span style="color:#fcd34d;">🏆</span>' : ''}<span>${formatRichHtml(s.value)}</span></div><div style="font-size:${sz(14)};margin-top:10px;">${formatRichHtml(s.label)}</div></div>`).join('')}
       </div>
     </div>
-    <div style="font-size:${sz(14.5)};line-height:1.7;">
-      <div style="font-size:${sz(19)};font-weight:700;margin-bottom:8px;">${formatRichHtml(t.backCoverClosing || '')}</div>
-      <div>${formatRichHtml(t.companyEmail)}</div>
-      <div>${formatRichHtml(t.companyPhone)}</div>
-      <div>${formatRichHtml(t.companyWebsite)}</div>
-      <div>${formatRichHtml(t.backCoverLocation || t.companyLocation)}</div>
+    <div style="flex:1;display:flex;align-items:center;justify-content:center;">
+      <div style="font-size:${sz(14.5)};line-height:1.7;">
+        <div style="font-size:${sz(22)};font-weight:700;margin-bottom:10px;">${formatRichHtml(t.backCoverClosing || '')}</div>
+        <div style="display:inline-flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;">
+          <div>${formatRichHtml(t.companyEmail)}</div>
+          <div>${formatRichHtml(t.companyPhone)}</div>
+          <div>${formatRichHtml(t.companyWebsite)}</div>
+          <div>${formatRichHtml(t.backCoverLocation || t.companyLocation)}</div>
+        </div>
+      </div>
     </div>
   </section>
 </body>

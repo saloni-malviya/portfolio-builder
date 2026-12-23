@@ -219,14 +219,12 @@ function ProjectImageFrame({
 
 function StarRow({ rating = '5' }) {
   const numeric = Number(rating) || 5;
-  const fullStars = Math.floor(numeric);
-  const hasHalf = numeric - fullStars >= 0.5;
+  const starCount = Math.min(5, Math.max(1, Math.round(numeric)));
   return (
     <div className="flex items-center gap-0.5 text-amber-400 mb-1.5">
-      {Array.from({ length: fullStars }).map((_, idx) => (
+      {Array.from({ length: starCount }).map((_, idx) => (
         <Star key={idx} className="w-4 h-4 fill-amber-400 text-amber-500" />
       ))}
-      {hasHalf && <span className="text-xs font-bold text-amber-500 ml-0.5">½</span>}
     </div>
   );
 }
@@ -350,7 +348,7 @@ const paginateTestimonials = (testimonials = []) => {
     const lines = Math.max(1, Math.ceil(plainQuote.length / 76));
     const hasMeta = stripRichText(review?.meta || '').length > 0;
     const itemH = 68 + lines * 20 + (hasMeta ? 18 : 0);
-    const maxBudget = pages.length === 0 ? 875 : 975;
+    const maxBudget = pages.length === 0 ? 875 : 915;
     const gap = current.length > 0 ? 12 : 0;
 
     if (current.length > 0 && usedHeight + gap + itemH > maxBudget) {
@@ -597,8 +595,8 @@ export default function PortfolioTemplate({
       </section>
 
       {/* ==================== PAGE 2: EXECUTIVE SUMMARY ==================== */}
-      <section ref={summaryRef} className="a4-page scroll-mt-24 px-13 py-12">
-        <div className="flex-1">
+      <section ref={summaryRef} className="a4-page scroll-mt-24 px-13 py-9">
+        <div className="flex-1 flex flex-col pb-3">
           <EditableRegion
             editMode={editMode}
             label="Executive Summary"
@@ -616,7 +614,7 @@ export default function PortfolioTemplate({
             />
 
             <div
-              className="bg-[#F8FAFC] border-l-4 rounded-r-lg px-6 py-8 space-y-5 text-slate-700 leading-[1.7]"
+              className="bg-[#F8FAFC] border-l-4 rounded-r-lg px-6 py-6.5 space-y-4 text-slate-700 leading-[1.65]"
               style={{ borderLeftColor: accent, ...sz(16) }}
             >
               <p>
@@ -643,8 +641,8 @@ export default function PortfolioTemplate({
               )}
             </div>
 
-            <div className="mt-8">
-              <h3 className="font-bold text-slate-900 mb-2.5" style={sz(19.5)}>
+            <div className="mt-6">
+              <h3 className="font-bold text-slate-900 mb-2" style={sz(19.5)}>
                 <InlineText
                   value={templateData.missionTitle || 'Our Mission'}
                   onChange={onUpdateField ? (val) => onUpdateField('missionTitle', val) : undefined}
@@ -655,7 +653,7 @@ export default function PortfolioTemplate({
                   onFocusSection={() => onSelectSection?.('summary')}
                 />
               </h3>
-              <p className="text-slate-700 leading-[1.7]" style={sz(14)}>
+              <p className="text-slate-700 leading-[1.65]" style={sz(14)}>
                 <InlineText
                   value={templateData.missionDescription}
                   onChange={onUpdateField ? (val) => onUpdateField('missionDescription', val) : undefined}
@@ -672,12 +670,12 @@ export default function PortfolioTemplate({
             editMode={editMode}
             label="Summary Cards"
             onEdit={() => onSelectSection?.('summary')}
-            className="mt-12 grid grid-cols-3 gap-5"
+            className="mt-8 grid grid-cols-3 gap-5"
           >
             {(templateData.summaryStats || []).slice(0, 3).map((stat, idx) => (
               <div
                 key={idx}
-                className="rounded-xl py-12 px-4 text-center text-white shadow-xs"
+                className="rounded-xl py-9 px-4 text-center text-white shadow-xs"
                 style={{ background: blueGradient }}
               >
                 <div className="font-extrabold leading-none" style={sz(41.5)}>
@@ -691,7 +689,7 @@ export default function PortfolioTemplate({
                     onFocusSection={() => onSelectSection?.('summary')}
                   />
                 </div>
-                <div className="font-normal text-blue-50 mt-4" style={sz(14)}>
+                <div className="font-normal text-blue-50 mt-3.5" style={sz(14)}>
                   <InlineText
                     value={stat.label}
                     onChange={onUpdateListItem ? (val) => onUpdateListItem('summaryStats', idx, 'label', val) : undefined}
@@ -709,9 +707,9 @@ export default function PortfolioTemplate({
             editMode={editMode}
             label="Key Achievements"
             onEdit={() => onSelectSection?.('summary')}
-            className="mt-12"
+            className="mt-8"
           >
-            <h3 className="font-bold text-slate-900 mb-5" style={sz(19.5)}>
+            <h3 className="font-bold text-slate-900 mb-4" style={sz(19.5)}>
               <InlineText
                 value={templateData.achievementsTitle || 'Key Achievements'}
                 onChange={onUpdateField ? (val) => onUpdateField('achievementsTitle', val) : undefined}
@@ -722,13 +720,13 @@ export default function PortfolioTemplate({
                 onFocusSection={() => onSelectSection?.('summary')}
               />
             </h3>
-            <ul className="space-y-5">
+            <ul className="space-y-3.5">
               {(templateData.achievements || []).map((item, idx) => {
                 if (!hasText(item)) return null;
                 return (
                   <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(14)}>
                     <span
-                      className="w-1.5 h-1.5 rounded-[1px] mt-2 shrink-0"
+                      className="w-1.5 h-1.5 rounded-full mt-2 shrink-0"
                       style={{ backgroundColor: accent }}
                     />
                     <span className="flex-1 min-w-0">
@@ -748,27 +746,37 @@ export default function PortfolioTemplate({
             </ul>
           </EditableRegion>
         </div>
+
+        <PageFooter
+          companyName={templateData.companyName}
+          footerLabel={footerLabel}
+          pageNumber={2}
+          sz={sz}
+          editMode={editMode}
+          onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
+          onFocusSection={() => onSelectSection?.('cover')}
+        />
       </section>
 
       {/* ==================== PAGE 3: TECHNOLOGY STACK ==================== */}
-      <section ref={techRef} className="a4-page scroll-mt-24 px-13 py-10">
+      <section ref={techRef} className="a4-page scroll-mt-24 px-13 py-8">
         <EditableRegion
           editMode={editMode}
           label="Technology Stack"
           onEdit={() => onSelectSection?.('tech')}
-          className="flex-1"
+          className="flex-1 flex flex-col pb-3"
         >
           <SectionHeading
             title={templateData.techStackTitle || 'Technology Stack'}
             accent={accent}
             sz={sz}
-            underlined={false}
+            underlined
             editMode={editMode}
             onChange={onUpdateField ? (val) => onUpdateField('techStackTitle', val) : undefined}
             label="Page 3 Heading"
             onFocusSection={() => onSelectSection?.('tech')}
           />
-          <p className="text-slate-700 mb-5 leading-relaxed" style={sz(14)}>
+          <p className="text-slate-700 mb-4 leading-relaxed" style={sz(14)}>
             <InlineText
               value={templateData.techStackSubtitle}
               onChange={onUpdateField ? (val) => onUpdateField('techStackSubtitle', val) : undefined}
@@ -779,10 +787,10 @@ export default function PortfolioTemplate({
             />
           </p>
 
-          <div className="space-y-5">
+          <div className="space-y-4">
             {(templateData.techGroups || []).map((group, idx) => (
               <div key={idx}>
-                <h3 className="font-bold text-slate-900 mb-2.5" style={sz(17.5)}>
+                <h3 className="font-bold text-slate-900 mb-2" style={sz(17.5)}>
                   <InlineText
                     value={group.category}
                     onChange={onUpdateListItem ? (val) => onUpdateListItem('techGroups', idx, 'category', val) : undefined}
@@ -793,13 +801,13 @@ export default function PortfolioTemplate({
                     onFocusSection={() => onSelectSection?.('tech')}
                   />
                 </h3>
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-4 gap-2.5">
                   {(group.items || []).map((tech, tIdx) => {
                     if (!hasText(tech)) return null;
                     return (
                       <div
                         key={tIdx}
-                        className="rounded-lg bg-[#F8FAFC] border border-slate-200 py-3 px-2 text-center font-normal text-slate-700 truncate"
+                        className="rounded-lg bg-[#F8FAFC] border border-slate-200 py-2.5 px-2 text-center font-normal text-slate-700 truncate"
                         style={sz(12.5)}
                       >
                         <InlineText
@@ -826,8 +834,8 @@ export default function PortfolioTemplate({
             ))}
           </div>
 
-          <div className="mt-7">
-            <h3 className="font-bold mb-3.5" style={{ color: accent, ...sz(19.5) }}>
+          <div className="mt-5">
+            <h3 className="font-bold mb-2.5" style={{ color: accent, ...sz(19.5) }}>
               <InlineText
                 value={templateData.specializedSkillsTitle || 'Specialized Skills'}
                 onChange={onUpdateField ? (val) => onUpdateField('specializedSkillsTitle', val) : undefined}
@@ -838,13 +846,13 @@ export default function PortfolioTemplate({
                 onFocusSection={() => onSelectSection?.('tech')}
               />
             </h3>
-            <ul className="space-y-3.5">
+            <ul className="space-y-2.5">
               {(templateData.specializedSkills || []).map((skill, idx) => {
                 if (!hasText(skill)) return null;
                 return (
                   <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(14)}>
                     <span
-                      className="w-1.5 h-1.5 rounded-[1px] mt-1.5 shrink-0"
+                      className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0"
                       style={{ backgroundColor: accent }}
                     />
                     <span className="flex-1 min-w-0">
@@ -864,6 +872,16 @@ export default function PortfolioTemplate({
             </ul>
           </div>
         </EditableRegion>
+
+        <PageFooter
+          companyName={templateData.companyName}
+          footerLabel={footerLabel}
+          pageNumber={3}
+          sz={sz}
+          editMode={editMode}
+          onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
+          onFocusSection={() => onSelectSection?.('cover')}
+        />
       </section>
 
       {/* ==================== PAGE 4: SERVICE OFFERINGS ==================== */}
@@ -908,8 +926,11 @@ export default function PortfolioTemplate({
                       {srv.bullets.map((bullet, bIdx) => {
                         if (!hasText(bullet)) return null;
                         return (
-                          <li key={bIdx} className="flex items-start gap-2 text-slate-700 leading-snug" style={sz(13)}>
-                            <span className="w-1 h-1 rounded-full bg-slate-700 mt-2 shrink-0" />
+                          <li key={bIdx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(13)}>
+                            <span
+                              className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0"
+                              style={{ backgroundColor: accent }}
+                            />
                             <span className="flex-1 min-w-0">
                               <InlineText
                                 value={bullet}
@@ -1001,7 +1022,7 @@ export default function PortfolioTemplate({
             ref={isFirstProjectPage ? projectsRef : undefined}
             className="a4-page scroll-mt-24 px-13 py-8"
           >
-            <div className={`flex-1 flex flex-col ${isFirstProjectPage ? 'pb-4' : ''}`}>
+            <div className="flex-1 flex flex-col pb-3">
               {isFirstProjectPage && (
                 <EditableRegion
                   editMode={editMode}
@@ -1257,8 +1278,11 @@ export default function PortfolioTemplate({
                             if (!hasText(resLine)) return null;
                             const projId = String(project.projectId || project._id);
                             return (
-                              <li key={rIdx} className="flex items-start gap-2 text-slate-700 leading-snug" style={sz(15)}>
-                                <span className="w-1.5 h-1.5 rounded-full bg-slate-700 mt-2 shrink-0" />
+                              <li key={rIdx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(15)}>
+                                <span
+                                  className="w-1.5 h-1.5 rounded-full mt-2 shrink-0"
+                                  style={{ backgroundColor: accent }}
+                                />
                                 <span className="flex-1 min-w-0">
                                   <InlineText
                                     value={resLine}
@@ -1311,17 +1335,15 @@ export default function PortfolioTemplate({
               )}
             </div>
 
-            {isFirstProjectPage && (
-              <PageFooter
-                companyName={templateData.companyName}
-                footerLabel={footerLabel}
-                pageNumber={currentPageNumber}
-                sz={sz}
-                editMode={editMode}
-                onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
-                onFocusSection={() => onSelectSection?.('cover')}
-              />
-            )}
+            <PageFooter
+              companyName={templateData.companyName}
+              footerLabel={footerLabel}
+              pageNumber={currentPageNumber}
+              sz={sz}
+              editMode={editMode}
+              onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
+              onFocusSection={() => onSelectSection?.('cover')}
+            />
           </section>
         );
       })}
@@ -1437,17 +1459,15 @@ export default function PortfolioTemplate({
               </div>
             </EditableRegion>
 
-            {isLastReviewPage && (
-              <PageFooter
-                companyName={templateData.companyName}
-                footerLabel={footerLabel}
-                pageNumber={currentPageNumber}
-                sz={sz}
-                editMode={editMode}
-                onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
-                onFocusSection={() => onSelectSection?.('cover')}
-              />
-            )}
+            <PageFooter
+              companyName={templateData.companyName}
+              footerLabel={footerLabel}
+              pageNumber={currentPageNumber}
+              sz={sz}
+              editMode={editMode}
+              onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
+              onFocusSection={() => onSelectSection?.('cover')}
+            />
           </section>
         );
       })}
@@ -1525,8 +1545,11 @@ export default function PortfolioTemplate({
                         {(pillar.bullets || []).map((bullet, bIdx) => {
                           if (!hasText(bullet)) return null;
                           return (
-                            <li key={bIdx} className="flex items-start gap-2 text-slate-700 leading-snug" style={sz(13)}>
-                              <span className="w-1 h-1 rounded-full bg-slate-700 mt-2 shrink-0" />
+                            <li key={bIdx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(13)}>
+                              <span
+                                className="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0"
+                                style={{ backgroundColor: accent }}
+                              />
                               <span className="flex-1 min-w-0">
                                 <InlineText
                                   value={bullet}
@@ -1592,7 +1615,7 @@ export default function PortfolioTemplate({
                       return (
                         <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(13.5)}>
                           <span
-                            className="w-1.5 h-1.5 rounded-[1px] mt-2 shrink-0"
+                            className="w-1.5 h-1.5 rounded-full mt-2 shrink-0"
                             style={{ backgroundColor: accent }}
                           />
                           <span className="flex-1 min-w-0">
@@ -1707,7 +1730,7 @@ export default function PortfolioTemplate({
                       return (
                         <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(13.5)}>
                           <span
-                            className="w-1.5 h-1.5 rounded-[1px] mt-2 shrink-0"
+                            className="w-1.5 h-1.5 rounded-full mt-2 shrink-0"
                             style={{ backgroundColor: accent }}
                           />
                           <span className="flex-1 min-w-0">
@@ -1766,7 +1789,7 @@ export default function PortfolioTemplate({
                 label="Closing Solution Heading"
                 onFocusSection={() => onSelectSection?.('cta')}
               />
-              <p className="text-slate-700 leading-[1.65] mt-3 mb-7" style={sz(14.5)}>
+              <p className="text-slate-700 leading-[1.7] mt-4 mb-14" style={sz(15)}>
                 <InlineText
                   value={templateData.closingSubtitle}
                   onChange={onUpdateField ? (val) => onUpdateField('closingSubtitle', val) : undefined}
@@ -1778,117 +1801,117 @@ export default function PortfolioTemplate({
               </p>
 
               <div
-                className="flex-1 flex flex-col justify-center rounded-xl px-12 py-12 text-white text-center shadow-xs"
+                className="rounded-xl px-11 py-12 text-white text-center shadow-xs"
                 style={{ background: blueGradient }}
               >
-                <h3 className="font-bold" style={sz(28)}>
-                  <InlineText
-                    value={templateData.ctaBoxTitle || 'Ready to Get Started?'}
-                    onChange={onUpdateField ? (val) => onUpdateField('ctaBoxTitle', val) : undefined}
-                    editMode={editMode}
-                    multiline
-                    label="CTA Box Heading"
-                    defaultBold
-                    onFocusSection={() => onSelectSection?.('cta')}
-                  />
-                </h3>
-                <p className="text-blue-50 mt-3.5 max-w-lg mx-auto leading-relaxed" style={sz(14.5)}>
-                  <InlineText
-                    value={templateData.ctaBoxSubtitle}
-                    onChange={onUpdateField ? (val) => onUpdateField('ctaBoxSubtitle', val) : undefined}
-                    editMode={editMode}
-                    asBlock
-                    label="CTA Box Subtitle"
-                    onFocusSection={() => onSelectSection?.('cta')}
-                  />
-                </p>
+                  <h3 className="font-bold" style={sz(28)}>
+                    <InlineText
+                      value={templateData.ctaBoxTitle || 'Ready to Get Started?'}
+                      onChange={onUpdateField ? (val) => onUpdateField('ctaBoxTitle', val) : undefined}
+                      editMode={editMode}
+                      multiline
+                      label="CTA Box Heading"
+                      defaultBold
+                      onFocusSection={() => onSelectSection?.('cta')}
+                    />
+                  </h3>
+                  <p className="text-blue-50 mt-3.5 max-w-lg mx-auto leading-relaxed" style={sz(14.5)}>
+                    <InlineText
+                      value={templateData.ctaBoxSubtitle}
+                      onChange={onUpdateField ? (val) => onUpdateField('ctaBoxSubtitle', val) : undefined}
+                      editMode={editMode}
+                      asBlock
+                      label="CTA Box Subtitle"
+                      onFocusSection={() => onSelectSection?.('cta')}
+                    />
+                  </p>
 
-                <div
-                  className="mt-8 w-full rounded-xl bg-white/15 border border-white/15 p-8 text-left space-y-3.5 max-w-lg mx-auto"
-                  style={sz(15)}
-                >
-                  {(editMode || hasText(templateData.companyEmail)) && (
-                    <div className="flex items-center gap-2.5">
-                      <Mail className="w-4 h-4 shrink-0" />
-                      <span>
-                        <strong>Email:</strong>{' '}
+                  <div
+                    className="mt-8 w-full rounded-xl bg-white/15 border border-white/15 p-7 text-left space-y-3.5 max-w-lg mx-auto"
+                    style={sz(15)}
+                  >
+                    {(editMode || hasText(templateData.companyEmail)) && (
+                      <div className="flex items-center gap-2.5">
+                        <Mail className="w-4 h-4 shrink-0" />
+                        <span>
+                          <strong>Email:</strong>{' '}
+                          <InlineText
+                            value={templateData.companyEmail}
+                            onChange={onUpdateField ? (val) => onUpdateField('companyEmail', val) : undefined}
+                            editMode={editMode}
+                            multiline
+                            label="Email"
+                            onFocusSection={() => onSelectSection?.('cover')}
+                          />
+                        </span>
+                      </div>
+                    )}
+                    {(editMode || hasText(templateData.companyPhone)) && (
+                      <div className="flex items-center gap-2.5">
+                        <Phone className="w-4 h-4 shrink-0" />
+                        <span>
+                          <strong>Phone:</strong>{' '}
+                          <InlineText
+                            value={templateData.companyPhone}
+                            onChange={onUpdateField ? (val) => onUpdateField('companyPhone', val) : undefined}
+                            editMode={editMode}
+                            multiline
+                            label="Phone"
+                            onFocusSection={() => onSelectSection?.('cover')}
+                          />
+                        </span>
+                      </div>
+                    )}
+                    {(editMode || hasText(templateData.companyWebsite)) && (
+                      <div className="flex items-center gap-2.5">
+                        <Globe className="w-4 h-4 shrink-0" />
+                        <span>
+                          <strong>Website:</strong>{' '}
+                          <InlineText
+                            value={templateData.companyWebsite}
+                            onChange={onUpdateField ? (val) => onUpdateField('companyWebsite', val) : undefined}
+                            editMode={editMode}
+                            multiline
+                            label="Website"
+                            onFocusSection={() => onSelectSection?.('cover')}
+                          />
+                        </span>
+                      </div>
+                    )}
+                    {(editMode || hasText(templateData.companyLocation)) && (
+                      <div className="flex items-center gap-2.5">
+                        <MapPin className="w-4 h-4 shrink-0" />
+                        <span>
+                          <strong>Office:</strong>{' '}
+                          <InlineText
+                            value={templateData.companyLocation}
+                            onChange={onUpdateField ? (val) => onUpdateField('companyLocation', val) : undefined}
+                            editMode={editMode}
+                            multiline
+                            label="Office Address"
+                            onFocusSection={() => onSelectSection?.('cover')}
+                          />
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {(editMode || hasText(templateData.freelancerUrl)) && (
+                    <div className="mt-8 text-blue-50" style={sz(14.5)}>
+                      <div className="font-bold text-white">Freelancer.com Profile (Top 3% Verified):</div>
+                      <div className="mt-1">
                         <InlineText
-                          value={templateData.companyEmail}
-                          onChange={onUpdateField ? (val) => onUpdateField('companyEmail', val) : undefined}
+                          value={templateData.freelancerUrl}
+                          onChange={onUpdateField ? (val) => onUpdateField('freelancerUrl', val) : undefined}
                           editMode={editMode}
                           multiline
-                          label="Email"
-                          onFocusSection={() => onSelectSection?.('cover')}
+                          label="Freelancer URL"
+                          onFocusSection={() => onSelectSection?.('cta')}
                         />
-                      </span>
-                    </div>
-                  )}
-                  {(editMode || hasText(templateData.companyPhone)) && (
-                    <div className="flex items-center gap-2.5">
-                      <Phone className="w-4 h-4 shrink-0" />
-                      <span>
-                        <strong>Phone:</strong>{' '}
-                        <InlineText
-                          value={templateData.companyPhone}
-                          onChange={onUpdateField ? (val) => onUpdateField('companyPhone', val) : undefined}
-                          editMode={editMode}
-                          multiline
-                          label="Phone"
-                          onFocusSection={() => onSelectSection?.('cover')}
-                        />
-                      </span>
-                    </div>
-                  )}
-                  {(editMode || hasText(templateData.companyWebsite)) && (
-                    <div className="flex items-center gap-2.5">
-                      <Globe className="w-4 h-4 shrink-0" />
-                      <span>
-                        <strong>Website:</strong>{' '}
-                        <InlineText
-                          value={templateData.companyWebsite}
-                          onChange={onUpdateField ? (val) => onUpdateField('companyWebsite', val) : undefined}
-                          editMode={editMode}
-                          multiline
-                          label="Website"
-                          onFocusSection={() => onSelectSection?.('cover')}
-                        />
-                      </span>
-                    </div>
-                  )}
-                  {(editMode || hasText(templateData.companyLocation)) && (
-                    <div className="flex items-center gap-2.5">
-                      <MapPin className="w-4 h-4 shrink-0" />
-                      <span>
-                        <strong>Office:</strong>{' '}
-                        <InlineText
-                          value={templateData.companyLocation}
-                          onChange={onUpdateField ? (val) => onUpdateField('companyLocation', val) : undefined}
-                          editMode={editMode}
-                          multiline
-                          label="Office Address"
-                          onFocusSection={() => onSelectSection?.('cover')}
-                        />
-                      </span>
+                      </div>
                     </div>
                   )}
                 </div>
-
-                {(editMode || hasText(templateData.freelancerUrl)) && (
-                  <div className="mt-8 text-blue-50" style={sz(14.5)}>
-                    <div className="font-bold text-white">Freelancer.com Profile (Top 3% Verified):</div>
-                    <div className="mt-1">
-                      <InlineText
-                        value={templateData.freelancerUrl}
-                        onChange={onUpdateField ? (val) => onUpdateField('freelancerUrl', val) : undefined}
-                        editMode={editMode}
-                        multiline
-                        label="Freelancer URL"
-                        onFocusSection={() => onSelectSection?.('cta')}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
             </EditableRegion>
 
             <PageFooter
@@ -1909,27 +1932,26 @@ export default function PortfolioTemplate({
         pageNum += 1;
         const expectPageNumber = pageNum;
         return (
-          <section className="a4-page scroll-mt-24 px-13 py-9">
+          <section className="a4-page scroll-mt-24 px-13 py-8">
             <EditableRegion
               editMode={editMode}
               label="What to Expect & Mission"
               onEdit={() => onSelectSection?.('cta')}
               className="flex-1 flex flex-col pb-3"
             >
-              <h2 className="font-bold text-slate-900 mb-5" style={sz(22)}>
-                <InlineText
-                  value={templateData.whatToExpectTitle || 'What to Expect'}
-                  onChange={onUpdateField ? (val) => onUpdateField('whatToExpectTitle', val) : undefined}
-                  editMode={editMode}
-                  multiline
-                  label="What to Expect Heading"
-                  defaultBold
-                  onFocusSection={() => onSelectSection?.('cta')}
-                />
-              </h2>
-              <div className="grid grid-cols-2 gap-4.5">
+              <SectionHeading
+                title={templateData.whatToExpectTitle || 'What to Expect'}
+                accent={accent}
+                sz={sz}
+                underlined
+                editMode={editMode}
+                onChange={onUpdateField ? (val) => onUpdateField('whatToExpectTitle', val) : undefined}
+                label="What to Expect Heading"
+                onFocusSection={() => onSelectSection?.('cta')}
+              />
+              <div className="grid grid-cols-2 gap-4">
                 {(templateData.whatToExpectSteps || []).map((step, idx) => (
-                  <div key={idx} className="rounded-xl border border-slate-200 bg-white p-6">
+                  <div key={idx} className="rounded-xl border border-slate-200 bg-white p-5">
                     <div className="font-bold" style={{ color: accent, ...sz(16.5) }}>
                       <InlineText
                         value={step.title}
@@ -1941,7 +1963,7 @@ export default function PortfolioTemplate({
                         onFocusSection={() => onSelectSection?.('cta')}
                       />
                     </div>
-                    <div className="text-slate-600 mt-2 leading-relaxed" style={sz(14)}>
+                    <div className="text-slate-600 mt-1.5 leading-relaxed" style={sz(14)}>
                       <InlineText
                         value={step.description}
                         onChange={onUpdateListItem ? (val) => onUpdateListItem('whatToExpectSteps', idx, 'description', val) : undefined}
@@ -1955,8 +1977,8 @@ export default function PortfolioTemplate({
                 ))}
               </div>
 
-              <div className="mt-10">
-                <h3 className="font-bold text-slate-900 mb-4" style={sz(20)}>
+              <div className="mt-8">
+                <h3 className="font-bold text-slate-900 mb-3.5" style={sz(20)}>
                   <InlineText
                     value={templateData.whyReachOutTitle || 'Why Reach Out?'}
                     onChange={onUpdateField ? (val) => onUpdateField('whyReachOutTitle', val) : undefined}
@@ -1967,13 +1989,13 @@ export default function PortfolioTemplate({
                     onFocusSection={() => onSelectSection?.('cta')}
                   />
                 </h3>
-                <ul className="space-y-4">
+                <ul className="space-y-3.5">
                   {(templateData.whyReachOutPoints || []).map((pt, idx) => {
                     if (!hasText(pt)) return null;
                     return (
                       <li key={idx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(14.5)}>
                         <span
-                          className="w-1.5 h-1.5 rounded-[1px] mt-2 shrink-0"
+                          className="w-1.5 h-1.5 rounded-full mt-2 shrink-0"
                           style={{ backgroundColor: accent }}
                         />
                         <span className="flex-1 min-w-0">
@@ -1993,7 +2015,7 @@ export default function PortfolioTemplate({
                 </ul>
               </div>
 
-              <div className="mt-10 flex-1 flex flex-col justify-center rounded-xl bg-[#F8FAFC] border border-slate-200/80 px-10 py-10 text-center">
+              <div className="mt-8 rounded-xl bg-[#F8FAFC] border border-slate-200/80 px-10 py-8 text-center">
                 <div className="font-bold" style={{ color: accent, ...sz(19) }}>
                   <InlineText
                     value={templateData.missionBannerTitle || 'Your Success is Our Mission'}
@@ -2047,8 +2069,8 @@ export default function PortfolioTemplate({
       {/* ==================== BACK COVER ==================== */}
       <section
         ref={backRef}
-        className="a4-page scroll-mt-24 px-14 pt-24 pb-10 text-white"
-        style={{ background: blueGradient }}
+        className="a4-page scroll-mt-24 px-14 pt-24 pb-8 text-white"
+        style={{ background: blueGradient, justifyContent: 'flex-start' }}
       >
         <div className="flex flex-col items-center text-center">
           <EditableRegion
@@ -2087,42 +2109,30 @@ export default function PortfolioTemplate({
             {(templateData.backCoverStats || []).slice(0, 4).map((stat, idx) => (
               <div
                 key={idx}
-                className="rounded-xl px-6 py-8 bg-white/15 border border-white/15 text-center flex flex-col items-center justify-center"
+                className="rounded-xl px-5 py-8 min-h-[148px] bg-white/15 border border-white/15 text-center flex flex-col items-center justify-center"
               >
-                {stat.icon === 'trophy' ? (
-                  <div className="flex flex-col items-center gap-2">
-                    <Trophy className="w-8 h-8 text-amber-300" />
-                    <div className="font-extrabold leading-none text-white" style={sz(36)}>
-                      <InlineText
-                        value={stat.value}
-                        onChange={onUpdateListItem ? (val) => onUpdateListItem('backCoverStats', idx, 'value', val) : undefined}
-                        editMode={editMode}
-                        multiline
-                        label={`Back Stat ${idx + 1} Value`}
-                        defaultBold
-                        onFocusSection={() => onSelectSection?.('cta')}
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className="font-extrabold leading-none text-white flex items-center justify-center gap-2"
-                    style={sz(38)}
-                  >
-                    {stat.icon === 'star' && <Star className="w-7 h-7 fill-amber-400 text-amber-400" />}
-                    <span>
-                      <InlineText
-                        value={stat.value}
-                        onChange={onUpdateListItem ? (val) => onUpdateListItem('backCoverStats', idx, 'value', val) : undefined}
-                        editMode={editMode}
-                        multiline
-                        label={`Back Stat ${idx + 1} Value`}
-                        defaultBold
-                        onFocusSection={() => onSelectSection?.('cta')}
-                      />
-                    </span>
-                  </div>
-                )}
+                <div
+                  className="font-extrabold leading-none text-white flex items-center justify-center gap-2.5"
+                  style={sz(36)}
+                >
+                  {stat.icon === 'star' && (
+                    <Star className="w-7 h-7 fill-amber-400 text-amber-400 shrink-0" />
+                  )}
+                  {stat.icon === 'trophy' && (
+                    <Trophy className="w-7 h-7 text-amber-300 fill-amber-300/20 shrink-0" strokeWidth={2.2} />
+                  )}
+                  <span>
+                    <InlineText
+                      value={stat.value}
+                      onChange={onUpdateListItem ? (val) => onUpdateListItem('backCoverStats', idx, 'value', val) : undefined}
+                      editMode={editMode}
+                      multiline
+                      label={`Back Stat ${idx + 1} Value`}
+                      defaultBold
+                      onFocusSection={() => onSelectSection?.('cta')}
+                    />
+                  </span>
+                </div>
                 <div className="font-normal text-white/90 mt-3" style={sz(14)}>
                   <InlineText
                     value={stat.label}
@@ -2138,76 +2148,80 @@ export default function PortfolioTemplate({
           </div>
         </div>
 
-        <EditableRegion
-          editMode={editMode}
-          label="Back Cover Footer"
-          onEdit={() => onSelectSection?.('cta')}
-          className="text-center text-white/95 space-y-2 pb-2"
-        >
-          <div className="font-bold text-white mb-3" style={sz(19)}>
-            <InlineText
-              value={templateData.backCoverClosing || "Let's Build Something Amazing Together"}
-              onChange={onUpdateField ? (val) => onUpdateField('backCoverClosing', val) : undefined}
-              editMode={editMode}
-              multiline
-              label="Back Cover Closing Line"
-              defaultBold
-              onFocusSection={() => onSelectSection?.('cta')}
-            />
-          </div>
-          {(editMode || hasText(templateData.companyEmail)) && (
-            <div className="flex items-center justify-center gap-1.5" style={sz(14.5)}>
-              <Mail className="w-3.5 h-3.5" />{' '}
+        <div className="flex-1 flex items-center justify-center">
+          <EditableRegion
+            editMode={editMode}
+            label="Back Cover Footer"
+            onEdit={() => onSelectSection?.('cta')}
+            className="text-center text-white/95 space-y-2 px-4 py-1"
+          >
+            <div className="font-bold text-white mb-3" style={sz(22)}>
               <InlineText
-                value={templateData.companyEmail}
-                onChange={onUpdateField ? (val) => onUpdateField('companyEmail', val) : undefined}
+                value={templateData.backCoverClosing || "Let's Build Something Amazing Together"}
+                onChange={onUpdateField ? (val) => onUpdateField('backCoverClosing', val) : undefined}
                 editMode={editMode}
                 multiline
-                label="Email"
-                onFocusSection={() => onSelectSection?.('cover')}
-              />
-            </div>
-          )}
-          {(editMode || hasText(templateData.companyPhone)) && (
-            <div className="flex items-center justify-center gap-1.5" style={sz(14.5)}>
-              <Phone className="w-3.5 h-3.5" />{' '}
-              <InlineText
-                value={templateData.companyPhone}
-                onChange={onUpdateField ? (val) => onUpdateField('companyPhone', val) : undefined}
-                editMode={editMode}
-                multiline
-                label="Phone"
-                onFocusSection={() => onSelectSection?.('cover')}
-              />
-            </div>
-          )}
-          {(editMode || hasText(templateData.companyWebsite)) && (
-            <div className="flex items-center justify-center gap-1.5" style={sz(14.5)}>
-              <Globe className="w-3.5 h-3.5" />{' '}
-              <InlineText
-                value={templateData.companyWebsite}
-                onChange={onUpdateField ? (val) => onUpdateField('companyWebsite', val) : undefined}
-                editMode={editMode}
-                multiline
-                label="Website"
-                onFocusSection={() => onSelectSection?.('cover')}
-              />
-            </div>
-          )}
-          {(editMode || hasText(templateData.backCoverLocation || templateData.companyLocation)) && (
-            <div className="flex items-center justify-center gap-1.5" style={sz(14.5)}>
-              <MapPin className="w-3.5 h-3.5" />{' '}
-              <InlineText
-                value={templateData.backCoverLocation || templateData.companyLocation}
-                onChange={onUpdateField ? (val) => onUpdateField('backCoverLocation', val) : undefined}
-                editMode={editMode}
-                multiline
-                label="Back Cover Location"
+                label="Back Cover Closing Line"
+                defaultBold
                 onFocusSection={() => onSelectSection?.('cta')}
               />
             </div>
-          )}
-        </EditableRegion>
+            <div className="inline-flex flex-col items-start mx-auto space-y-2 text-left">
+              {(editMode || hasText(templateData.companyEmail)) && (
+                <div className="flex items-center gap-2.5" style={sz(14.5)}>
+                  <Mail className="w-4 h-4 shrink-0" />
+                  <InlineText
+                    value={templateData.companyEmail}
+                    onChange={onUpdateField ? (val) => onUpdateField('companyEmail', val) : undefined}
+                    editMode={editMode}
+                    multiline
+                    label="Email"
+                    onFocusSection={() => onSelectSection?.('cover')}
+                  />
+                </div>
+              )}
+              {(editMode || hasText(templateData.companyPhone)) && (
+                <div className="flex items-center gap-2.5" style={sz(14.5)}>
+                  <Phone className="w-4 h-4 shrink-0" />
+                  <InlineText
+                    value={templateData.companyPhone}
+                    onChange={onUpdateField ? (val) => onUpdateField('companyPhone', val) : undefined}
+                    editMode={editMode}
+                    multiline
+                    label="Phone"
+                    onFocusSection={() => onSelectSection?.('cover')}
+                  />
+                </div>
+              )}
+              {(editMode || hasText(templateData.companyWebsite)) && (
+                <div className="flex items-center gap-2.5" style={sz(14.5)}>
+                  <Globe className="w-4 h-4 shrink-0" />
+                  <InlineText
+                    value={templateData.companyWebsite}
+                    onChange={onUpdateField ? (val) => onUpdateField('companyWebsite', val) : undefined}
+                    editMode={editMode}
+                    multiline
+                    label="Website"
+                    onFocusSection={() => onSelectSection?.('cover')}
+                  />
+                </div>
+              )}
+              {(editMode || hasText(templateData.backCoverLocation || templateData.companyLocation)) && (
+                <div className="flex items-center gap-2.5" style={sz(14.5)}>
+                  <MapPin className="w-4 h-4 shrink-0" />
+                  <InlineText
+                    value={templateData.backCoverLocation || templateData.companyLocation}
+                    onChange={onUpdateField ? (val) => onUpdateField('backCoverLocation', val) : undefined}
+                    editMode={editMode}
+                    multiline
+                    label="Back Cover Location"
+                    onFocusSection={() => onSelectSection?.('cta')}
+                  />
+                </div>
+              )}
+            </div>
+          </EditableRegion>
+        </div>
       </section>
     </div>
   );
