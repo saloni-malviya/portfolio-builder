@@ -1,56 +1,108 @@
-const { cloudinary, isCloudinaryConfigured } = require('../config/cloudinary');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 const AppError = require('../utils/AppError');
 
-const ensureCloudinaryReady = () => {
-  if (!isCloudinaryConfigured()) {
-    throw new AppError(
-      'Cloudinary credentials missing! Please add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET in backend/.env',
-      400
-    );
-  }
+const UPLOADS_ROOT = path.resolve(__dirname, '../../uploads');
+const PROJECTS_UPLOAD_DIR = path.join(UPLOADS_ROOT, 'projects');
+
+const MIME_TO_EXT = {
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'image/svg+xml': '.svg',
 };
 
-const uploadSingleToCloudinary = (file) => {
-  ensureCloudinaryReady();
+const ALLOWED_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg']);
 
-  return new Promise((resolve, reject) => {
-    const stream = cloudinary.uploader.upload_stream(
-      {
-        folder: 'portfolio-builder',
-        resource_type: 'image',
-      },
-      (error, result) => {
-        if (error) {
-          return reject(new AppError(`Cloudinary upload failed: ${error.message}`, 500));
-        }
-        return resolve({
-          url: result.secure_url,
-          publicId: result.public_id,
-        });
-      }
-    );
+const ensureUploadDir = async () => {
+  await fs.promises.mkdir(PROJECTS_UPLOAD_DIR, { recursive: true });
+};
 
-    stream.end(file.buffer);
-  });
+const sanitizeBaseName = (originalname = '') => {
+  const rawBase = path.basename(originalname, path.extname(originalname || ''));
+  const cleaned = rawBase
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+  return cleaned || 'image';
+};
+
+const resolveExtension = (file) => {
+  if (file.mimetype && MIME_TO_EXT[file.mimetype.toLowerCase()]) {
+    return MIME_TO_EXT[file.mimetype.toLowerCase()];
+  }
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (ALLOWED_EXTS.has(ext)) {
+    return ext === '.jpeg' ? '.jpg' : ext;
+  }
+  return '.png';
+};
+
+const uploadSingleImage = async (file) => {
+  if (!file || !file.buffer) {
+    throw new AppError('Invalid image upload payload', 400);
+  }
+
+  await ensureUploadDir();
+
+  const baseName = sanitizeBaseName(file.originalname);
+  const ext = resolveExtension(file);
+  const uniqueSuffix = `${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+  const filename = `${baseName}-${uniqueSuffix}${ext}`;
+  const destPath = path.join(PROJECTS_UPLOAD_DIR, filename);
+
+  await fs.promises.writeFile(destPath, file.buffer);
+
+  return {
+    url: `/uploads/projects/${filename}`,
+    publicId: `projects/${filename}`,
+  };
 };
 
 const uploadMultipleImages = async (files = []) => {
   if (!files || files.length === 0) return [];
-  ensureCloudinaryReady();
-  return Promise.all(files.map((file) => uploadSingleToCloudinary(file)));
+  const uploaded = [];
+  try {
+    for (const file of files) {
+      const saved = await uploadSingleImage(file);
+      uploaded.push(saved);
+    }
+    return uploaded;
+  } catch (err) {
+    await Promise.all(uploaded.map((img) => deleteUploadedImage(img.publicId || img.url)));
+    throw err;
+  }
 };
 
-const deleteFromCloudinary = async (publicId) => {
-  if (!publicId || !isCloudinaryConfigured()) return;
+const deleteUploadedImage = async (target) => {
+  const raw = typeof target === 'string' ? target : target?.publicId || target?.url || '';
+  if (!raw || /^https?:\/\//i.test(raw)) return;
+
+  const normalized = raw.replace(/\\/g, '/').replace(/^\/?uploads\//i, '');
+  if (!normalized.startsWith('projects/')) return;
+
+  const filename = path.basename(normalized);
+  if (!filename || filename === '.' || filename === '..') return;
+
+  const filePath = path.resolve(PROJECTS_UPLOAD_DIR, filename);
+  if (!filePath.startsWith(`${PROJECTS_UPLOAD_DIR}${path.sep}`)) return;
+
   try {
-    await cloudinary.uploader.destroy(publicId);
+    await fs.promises.unlink(filePath);
   } catch (err) {
-    console.warn('[Cloudinary] Cleanup skipped:', err.message);
+    if (err.code !== 'ENOENT') {
+      console.warn('[LocalUpload] Failed to delete file:', filename, err.message);
+    }
   }
 };
 
 module.exports = {
-  uploadSingleToCloudinary,
+  PROJECTS_UPLOAD_DIR,
+  uploadSingleImage,
   uploadMultipleImages,
-  deleteFromCloudinary,
+  deleteUploadedImage,
 };

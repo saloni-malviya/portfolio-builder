@@ -160,7 +160,7 @@ const templateFields = {
       },
       {
         category: 'Backend Technologies',
-        items: ['PHP & Laravel', 'Node.js', 'Express.js', 'Golang ⚡', 'Python', 'Django & Flask', 'Java', 'CodeIgniter'],
+        items: ['PHP & Laravel', 'Node.js', 'Express.js', 'Golang', 'Python', 'Django & Flask', 'Java', 'CodeIgniter'],
       },
       {
         category: 'CMS & E-commerce Platforms',
@@ -304,7 +304,7 @@ const templateFields = {
         meta: 'Java to PHP Conversion | €1,850 EUR | PHP, Java, MySQL',
       },
       {
-        rating: '4.5',
+        rating: '5',
         quote:
           "Thanks to the professional skills and operational work, a team of 'Walking Dreamz Technologies' worked for our needs and translate them into a very high quality, modern and most importantly accessible and understandable product www.drivemeto.org. We would also like to commend the work of the coordinator Mr. Kishore, who throughout the work on the project has provided us with a complete assistance in solving the problems we have, and Mr. Bhupendra for quality work on programming of our website.",
         author: 'Alexander K. - Bangkok, Thailand',

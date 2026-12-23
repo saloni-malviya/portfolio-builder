@@ -210,13 +210,13 @@ const updateProject = async (id, data, files = []) => {
 
   // Delete removed assets only after validation and DB save succeed
   if (removedImages.length > 0) {
-    await Promise.all(removedImages.map((img) => uploadService.deleteFromCloudinary(img.publicId)));
+    await Promise.all(removedImages.map((img) => uploadService.deleteUploadedImage(img.publicId || img.url)));
   }
 
   return project.populate('category', 'name accentColor');
 };
 
-// Soft delete: marks isDeleted = true without removing DB record or Cloudinary assets
+// Soft delete: marks isDeleted = true without removing DB record or uploaded image files
 const deleteProject = async (id) => {
   const project = await Project.findOne({ _id: id, isDeleted: { $ne: true } });
   if (!project) {

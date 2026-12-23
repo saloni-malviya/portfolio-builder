@@ -14,6 +14,7 @@ import toast from 'react-hot-toast';
 import { portfolioApi } from '../api/services';
 import { formatDate, getPublicShareUrl } from '../utils/url';
 import { showDeleteConfirmToast } from '../utils/confirmToast';
+import Pagination, { usePagination } from '../components/Pagination';
 
 function CategoryBadge({ item }) {
   return (
@@ -91,6 +92,16 @@ export default function SavedPortfoliosPage() {
   const [portfolios, setPortfolios] = useState([]);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState(null);
+
+  const {
+    currentPage,
+    pageSize,
+    totalItems,
+    totalPages,
+    paginatedItems: paginatedPortfolios,
+    setPage,
+    setPageSize,
+  } = usePagination(portfolios, { defaultPageSize: 10 });
 
   const loadPortfolios = async () => {
     try {
@@ -170,7 +181,7 @@ export default function SavedPortfoliosPage() {
         <>
           {/* Mobile Cards View (< 768px) */}
           <div className="md:hidden space-y-3">
-            {portfolios.map((item) => (
+            {paginatedPortfolios.map((item) => (
               <div
                 key={item._id}
                 className="bg-white rounded-2xl border border-blue-100 p-4 shadow-2xs space-y-3"
@@ -213,7 +224,7 @@ export default function SavedPortfoliosPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {portfolios.map((item) => (
+                  {paginatedPortfolios.map((item) => (
                     <tr key={item._id} className="hover:bg-[#F7FAFF] transition-colors">
                       <td className="px-6 py-4 font-bold text-slate-900 min-w-[200px]">
                         {item.portfolioTitle}
@@ -240,6 +251,17 @@ export default function SavedPortfoliosPage() {
               </table>
             </div>
           </div>
+
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalItems}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={setPageSize}
+            pageSizeOptions={[5, 10, 20, 50]}
+            itemLabel="portfolios"
+          />
         </>
       )}
     </div>

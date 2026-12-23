@@ -26,6 +26,7 @@ import toast from 'react-hot-toast';
 import { categoryApi, projectApi } from '../api/services';
 import { resolveAssetUrl } from '../utils/url';
 import { showDeleteConfirmToast } from '../utils/confirmToast';
+import Pagination, { usePagination } from '../components/Pagination';
 import {
   RichBulletListField,
   RichTagListField,
@@ -131,7 +132,7 @@ export default function ProjectsPage() {
   const [catForm, setCatForm] = useState({ name: '', description: '', accentColor: '#2563EB' });
   const [catErrors, setCatErrors] = useState({ name: '', description: '' });
 
-  // Project modal state (multiple Cloudinary images)
+  // Project modal state (multiple local images)
   const [showProjectModal, setShowProjectModal] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [projectForm, setProjectForm] = useState(EMPTY_PROJECT_FORM);
@@ -164,7 +165,6 @@ export default function ProjectsPage() {
     try {
       const params = {};
       if (selectedCategory !== 'all') params.category = selectedCategory;
-      if (search.trim()) params.search = search.trim();
 
       const [catRes, projRes] = await Promise.all([
         categoryApi.getAll(),
@@ -193,6 +193,58 @@ export default function ProjectsPage() {
     );
   }, [categories, categorySearch]);
 
+  const filteredProjects = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return projects;
+    const terms = q.split(/\s+/).filter(Boolean);
+    return projects.filter((proj) => {
+      const haystack = [
+        stripRichText(proj.title),
+        stripRichText(proj.description),
+        stripRichText(proj.challenge),
+        stripRichText(proj.solution),
+        stripRichText(proj.clientQuote),
+        proj.category?.name || '',
+        ...(proj.techStack || []).map((t) => stripRichText(t)),
+        ...(proj.highlights || []).map((h) => stripRichText(h)),
+        ...(proj.results || []).map((r) => stripRichText(r)),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return terms.every((term) => haystack.includes(term));
+    });
+  }, [projects, search]);
+
+  const {
+    currentPage: catPage,
+    pageSize: catPageSize,
+    totalItems: catTotalItems,
+    totalPages: catTotalPages,
+    paginatedItems: paginatedCategories,
+    setPage: setCatPage,
+    resetPage: resetCatPage,
+    setPageSize: setCatPageSize,
+  } = usePagination(filteredCategories, { defaultPageSize: 10 });
+
+  const {
+    currentPage: projPage,
+    pageSize: projPageSize,
+    totalItems: projTotalItems,
+    totalPages: projTotalPages,
+    paginatedItems: paginatedProjects,
+    setPage: setProjPage,
+    resetPage: resetProjPage,
+    setPageSize: setProjPageSize,
+  } = usePagination(filteredProjects, { defaultPageSize: 6 });
+
+  useEffect(() => {
+    resetCatPage();
+  }, [categorySearch, resetCatPage]);
+
+  useEffect(() => {
+    resetProjPage();
+  }, [selectedCategory, search, resetProjPage]);
+
   const totalAllProjects = useMemo(
     () => categories.reduce((sum, c) => sum + (c.projectCount || 0), 0),
     [categories]
@@ -205,7 +257,6 @@ export default function ProjectsPage() {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    fetchData();
   };
 
   const openProjectDetail = (proj) => {
@@ -316,10 +367,10 @@ export default function ProjectsPage() {
       category: proj.category?._id || proj.category,
       highlights: Array.isArray(proj.highlights)
         ? proj.highlights
-            .map((h) =>
-              hasRichHtmlTags(h) ? sanitizeRichHtml(h, { multiline: false }) : stripRichText(h)
-            )
-            .filter((h) => stripRichText(h).length > 0)
+          .map((h) =>
+            hasRichHtmlTags(h) ? sanitizeRichHtml(h, { multiline: false }) : stripRichText(h)
+          )
+          .filter((h) => stripRichText(h).length > 0)
         : [],
       challenge: proj.challenge || proj.description || '',
       solution: proj.solution || '',
@@ -546,7 +597,7 @@ export default function ProjectsPage() {
         toast.success('Project updated');
       } else {
         await projectApi.create(fd);
-        toast.success('Project added & images uploaded to Cloudinary');
+        toast.success('Project added & images uploaded');
       }
 
       setShowProjectModal(false);
@@ -602,11 +653,10 @@ export default function ProjectsPage() {
             <button
               type="button"
               onClick={() => switchViewMode('projects')}
-              className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                viewMode === 'projects'
+              className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${viewMode === 'projects'
                   ? 'bg-white text-blue-700 shadow-2xs'
                   : 'text-slate-600 hover:text-blue-700'
-              }`}
+                }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
               Projects ({projects.length})
@@ -614,11 +664,10 @@ export default function ProjectsPage() {
             <button
               type="button"
               onClick={() => switchViewMode('categories')}
-              className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                viewMode === 'categories'
+              className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${viewMode === 'categories'
                   ? 'bg-white text-blue-700 shadow-2xs'
                   : 'text-slate-600 hover:text-blue-700'
-              }`}
+                }`}
             >
               <List className="w-3.5 h-3.5" />
               All Categories ({categories.length})
@@ -672,7 +721,7 @@ export default function ProjectsPage() {
             <>
               {/* Mobile Cards View (< 768px) */}
               <div className="md:hidden space-y-3">
-                {filteredCategories.map((cat) => (
+                {paginatedCategories.map((cat) => (
                   <div
                     key={cat._id}
                     className="bg-white rounded-2xl border border-blue-100 p-4 shadow-2xs space-y-3"
@@ -724,7 +773,7 @@ export default function ProjectsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {filteredCategories.map((cat) => (
+                      {paginatedCategories.map((cat) => (
                         <tr key={cat._id} className="hover:bg-[#F7FAFF] transition-colors">
                           <td className="px-5 py-4">
                             <div className="flex items-center gap-2.5">
@@ -763,6 +812,17 @@ export default function ProjectsPage() {
                   </table>
                 </div>
               </div>
+
+              <Pagination
+                currentPage={catPage}
+                totalPages={catTotalPages}
+                totalItems={catTotalItems}
+                pageSize={catPageSize}
+                onPageChange={setCatPage}
+                onPageSizeChange={setCatPageSize}
+                pageSizeOptions={[5, 10, 20, 50]}
+                itemLabel="categories"
+              />
             </>
           )}
         </div>
@@ -802,20 +862,18 @@ export default function ProjectsPage() {
               <button
                 type="button"
                 onClick={() => setSelectedCategory('all')}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                  selectedCategory === 'all'
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${selectedCategory === 'all'
                     ? 'bg-blue-600 text-white shadow-2xs'
                     : 'text-slate-700 hover:bg-blue-50/70'
-                }`}
+                  }`}
               >
                 <span className="flex items-center gap-2">
                   <FolderOpen className="w-3.5 h-3.5" />
                   All Projects
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[11px] ${
-                    selectedCategory === 'all' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}
+                  className={`px-2 py-0.5 rounded-full text-[11px] ${selectedCategory === 'all' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                    }`}
                 >
                   {totalAllProjects}
                 </span>
@@ -831,9 +889,8 @@ export default function ProjectsPage() {
                   return (
                     <div
                       key={cat._id}
-                      className={`group flex items-center justify-between rounded-xl px-2.5 py-2 transition-colors ${
-                        active ? 'bg-sky-50 text-blue-900 border border-blue-200/70' : 'text-slate-700 hover:bg-slate-50'
-                      }`}
+                      className={`group flex items-center justify-between rounded-xl px-2.5 py-2 transition-colors ${active ? 'bg-sky-50 text-blue-900 border border-blue-200/70' : 'text-slate-700 hover:bg-slate-50'
+                        }`}
                     >
                       <button
                         type="button"
@@ -867,9 +924,8 @@ export default function ProjectsPage() {
                           </button>
                         </div>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                            active ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-500'
-                          }`}
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${active ? 'bg-blue-100 text-blue-800' : 'bg-slate-100 text-slate-500'
+                            }`}
                         >
                           {cat.projectCount ?? 0}
                         </span>
@@ -888,7 +944,7 @@ export default function ProjectsPage() {
                 <div className="text-sm font-bold text-slate-900">
                   {selectedCategoryObj ? selectedCategoryObj.name : 'All Projects'}
                   <span className="ml-2 text-xs font-normal text-slate-500">
-                    ({projects.length} shown)
+                    ({filteredProjects.length} shown)
                   </span>
                 </div>
                 {selectedCategoryObj?.description && (
@@ -922,7 +978,7 @@ export default function ProjectsPage() {
                   <div key={n} className="h-72 rounded-2xl bg-blue-100/60 animate-pulse" />
                 ))}
               </div>
-            ) : projects.length === 0 ? (
+            ) : filteredProjects.length === 0 ? (
               <div className="bg-white rounded-2xl border border-dashed border-blue-200 p-8 sm:p-12 text-center">
                 <p className="text-slate-600 text-sm font-medium">
                   No projects found in this selection.
@@ -937,7 +993,7 @@ export default function ProjectsPage() {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
-                {projects.map((proj) => {
+                {paginatedProjects.map((proj) => {
                   const imgs = proj.images || [];
                   const coverImg = imgs[0]?.url || '';
                   return (
@@ -975,11 +1031,10 @@ export default function ProjectsPage() {
                             handleToggleFeatured(proj);
                           }}
                           title={proj.isFeatured ? 'Featured in Top 5' : 'Mark as Featured'}
-                          className={`absolute top-3 right-3 p-1.5 rounded-lg border shadow-xs transition-colors cursor-pointer ${
-                            proj.isFeatured
+                          className={`absolute top-3 right-3 p-1.5 rounded-lg border shadow-xs transition-colors cursor-pointer ${proj.isFeatured
                               ? 'bg-amber-50 border-amber-200 text-amber-500'
                               : 'bg-white/95 border-slate-200 text-slate-400 hover:text-amber-500'
-                          }`}
+                            }`}
                         >
                           <Star className={`w-3.5 h-3.5 ${proj.isFeatured ? 'fill-current' : ''}`} />
                         </button>
@@ -1086,6 +1141,17 @@ export default function ProjectsPage() {
                 })}
               </div>
             )}
+
+            <Pagination
+              currentPage={projPage}
+              totalPages={projTotalPages}
+              totalItems={projTotalItems}
+              pageSize={projPageSize}
+              onPageChange={setProjPage}
+              onPageSizeChange={setProjPageSize}
+              pageSizeOptions={[6, 9, 12, 24]}
+              itemLabel="projects"
+            />
           </section>
         </div>
       )}
@@ -1164,11 +1230,10 @@ export default function ProjectsPage() {
                             key={idx}
                             type="button"
                             onClick={() => setActiveImageIdx(idx)}
-                            className={`w-20 h-14 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer transition-all ${
-                              activeImageIdx === idx
+                            className={`w-20 h-14 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer transition-all ${activeImageIdx === idx
                                 ? 'border-blue-600 shadow-sm'
                                 : 'border-slate-200 opacity-70 hover:opacity-100'
-                            }`}
+                              }`}
                           >
                             <img
                               src={resolveAssetUrl(img.url)}
@@ -1257,13 +1322,13 @@ export default function ProjectsPage() {
 
                 {viewingProject.clientQuote && (
                   <div className="bg-slate-50 border-l-4 border-emerald-500 rounded-r-xl p-3.5 text-sm italic text-slate-700">
-                  
+
                     <span
                       dangerouslySetInnerHTML={{
                         __html: formatRichHtml(viewingProject.clientQuote, { multiline: false }),
                       }}
                     />
-                    
+
                   </div>
                 )}
               </div>
@@ -1377,11 +1442,10 @@ export default function ProjectsPage() {
                       }
                     }}
                     placeholder="e.g., MERN Stack, WordPress, Web3"
-                    className={`w-full px-3 py-2 rounded-xl border text-sm focus:outline-none ${
-                      catErrors.name
+                    className={`w-full px-3 py-2 rounded-xl border text-sm focus:outline-none ${catErrors.name
                         ? 'border-red-400 focus:border-red-500 bg-red-50/30'
                         : 'border-slate-300 focus:border-blue-500'
-                    }`}
+                      }`}
                   />
                   {catErrors.name ? (
                     <p className="mt-1 text-[11px] font-medium text-red-600">{catErrors.name}</p>
@@ -1402,11 +1466,10 @@ export default function ProjectsPage() {
                       setCatForm({ ...catForm, description: e.target.value });
                       setCatErrors((prev) => ({ ...prev, description: '' }));
                     }}
-                    className={`w-full px-3 py-2 rounded-xl border text-sm focus:outline-none ${
-                      catErrors.description
+                    className={`w-full px-3 py-2 rounded-xl border text-sm focus:outline-none ${catErrors.description
                         ? 'border-red-400 focus:border-red-500 bg-red-50/30'
                         : 'border-slate-300 focus:border-blue-500'
-                    }`}
+                      }`}
                   />
                   {catErrors.description && (
                     <p className="mt-1 text-[11px] font-medium text-red-600">{catErrors.description}</p>
@@ -1481,451 +1544,445 @@ export default function ProjectsPage() {
               <form onSubmit={handleSaveProject} noValidate className="flex flex-col flex-1 min-h-0">
                 {/* Independently Scrollable Form Body */}
                 <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Project Name *
+                      </label>
+                      <RichTextField
+                        value={projectForm.title}
+                        onChange={(val) => {
+                          setProjectForm({ ...projectForm, title: val });
+                          const plain = stripRichText(val);
+                          setProjectErrors((prev) => {
+                            if (TITLE_INVALID_CHARS_REGEX.test(plain)) {
+                              return { ...prev, title: validateProjectTitle(val, 'Project name', 120) || '' };
+                            }
+                            if (prev.title) {
+                              return { ...prev, title: validateProjectTitle(val, 'Project name', 120) || '' };
+                            }
+                            return prev;
+                          });
+                        }}
+                        onBlurField={() => {
+                          if (stripRichText(projectForm.title)) {
+                            setProjectErrors((prev) => ({
+                              ...prev,
+                              title: validateProjectTitle(projectForm.title, 'Project name', 120) || '',
+                            }));
+                          }
+                        }}
+                        label="Project Name"
+                        placeholder="e.g., FinFlow SaaS, iphone-15 Store"
+                        defaultBold
+                        className={`text-sm py-2 ${projectErrors.title ? 'border-red-400' : ''}`}
+                      />
+                      {projectErrors.title ? (
+                        <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.title}</p>
+                      ) : (
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          Letters &amp; numbers allowed with words (e.g., FinFlow SaaS, iphone-15)
+                        </p>
+                      )}
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-xs font-semibold text-slate-700">Category *</label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuickCatOpen(!quickCatOpen);
+                            setQuickCatError('');
+                          }}
+                          className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer"
+                        >
+                          {quickCatOpen ? 'Cancel' : '+ Quick Add'}
+                        </button>
+                      </div>
+
+                      {quickCatOpen ? (
+                        <div>
+                          <div className="flex gap-1.5">
+                            <input
+                              type="text"
+                              value={quickCatName}
+                              onChange={(e) => handleQuickCatNameInput(e.target.value)}
+                              onBlur={() => {
+                                if (quickCatName.trim()) {
+                                  setQuickCatError(validateCategoryName(quickCatName) || '');
+                                }
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  handleQuickCreateCategory();
+                                }
+                              }}
+                              placeholder="e.g., MERN Stack, Web3"
+                              className={`flex-1 px-2.5 py-2 rounded-xl border text-sm focus:outline-none ${quickCatError ? 'border-red-400 bg-red-50/30' : 'border-blue-300'
+                                }`}
+                            />
+                            <button
+                              type="button"
+                              onClick={handleQuickCreateCategory}
+                              className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                            >
+                              <Check className="w-4 h-4" />
+                            </button>
+                          </div>
+                          {quickCatError && (
+                            <p className="mt-1 text-[11px] font-medium text-red-600">{quickCatError}</p>
+                          )}
+                        </div>
+                      ) : (
+                        <div>
+                          <select
+                            required
+                            value={projectForm.category}
+                            onChange={(e) => {
+                              setProjectForm({ ...projectForm, category: e.target.value });
+                              setProjectErrors((prev) => ({ ...prev, category: '' }));
+                            }}
+                            className={`w-full px-3 py-2 rounded-xl border text-sm bg-white ${projectErrors.category ? 'border-red-400' : 'border-slate-300'
+                              }`}
+                          >
+                            <option value="">Select category</option>
+                            {categories.map((cat) => (
+                              <option key={cat._id} value={cat._id}>
+                                {cat.name}
+                              </option>
+                            ))}
+                          </select>
+                          {projectErrors.category && (
+                            <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.category}</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Project Name *
-                    </label>
-                    <RichTextField
-                      value={projectForm.title}
-                      onChange={(val) => {
-                        setProjectForm({ ...projectForm, title: val });
-                        const plain = stripRichText(val);
-                        setProjectErrors((prev) => {
-                          if (TITLE_INVALID_CHARS_REGEX.test(plain)) {
-                            return { ...prev, title: validateProjectTitle(val, 'Project name', 120) || '' };
-                          }
-                          if (prev.title) {
-                            return { ...prev, title: validateProjectTitle(val, 'Project name', 120) || '' };
-                          }
-                          return prev;
-                        });
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-slate-700">
+                        Highlight Badges / Tags (Press Enter or Add)
+                      </label>
+                      <span className="text-[11px] font-semibold text-blue-700">
+                        {(Array.isArray(projectForm.highlights) ? projectForm.highlights : []).length} added
+                      </span>
+                    </div>
+                    <RichTagListField
+                      items={projectForm.highlights}
+                      onChange={(items) => {
+                        setProjectForm({ ...projectForm, highlights: items });
+                        setProjectErrors((prev) => ({ ...prev, highlights: '' }));
                       }}
-                      onBlurField={() => {
-                        if (stripRichText(projectForm.title)) {
-                          setProjectErrors((prev) => ({
-                            ...prev,
-                            title: validateProjectTitle(projectForm.title, 'Project name', 120) || '',
-                          }));
-                        }
+                      draft={highlightsDraft}
+                      onDraftChange={(val) => {
+                        setHighlightsDraft(val);
+                        setProjectErrors((prev) => ({ ...prev, highlights: '' }));
                       }}
-                      label="Project Name"
-                      placeholder="e.g., FinFlow SaaS, iphone-15 Store"
-                      defaultBold
-                      className={`text-sm py-2 ${projectErrors.title ? 'border-red-400' : ''}`}
+                      validateItem={(item) => validateTagItem(item, 'Highlight badge', { requireWord: true })}
+                      label="Highlight Badges"
+                      placeholder="e.g., Beauty & Cosmetics, Shark Tank India — press Enter or paste comma-separated list"
                     />
-                    {projectErrors.title ? (
-                      <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.title}</p>
-                    ) : (
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        Letters &amp; numbers allowed with words (e.g., FinFlow SaaS, iphone-15)
-                      </p>
+                    {projectErrors.highlights && (
+                      <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.highlights}</p>
                     )}
                   </div>
 
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-semibold text-slate-700">Category *</label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setQuickCatOpen(!quickCatOpen);
-                        setQuickCatError('');
-                      }}
-                      className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer"
-                    >
-                      {quickCatOpen ? 'Cancel' : '+ Quick Add'}
-                    </button>
-                  </div>
-
-                  {quickCatOpen ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <div className="flex gap-1.5">
-                        <input
-                          type="text"
-                          value={quickCatName}
-                          onChange={(e) => handleQuickCatNameInput(e.target.value)}
-                          onBlur={() => {
-                            if (quickCatName.trim()) {
-                              setQuickCatError(validateCategoryName(quickCatName) || '');
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleQuickCreateCategory();
-                            }
-                          }}
-                          placeholder="e.g., MERN Stack, Web3"
-                          className={`flex-1 px-2.5 py-2 rounded-xl border text-sm focus:outline-none ${
-                            quickCatError ? 'border-red-400 bg-red-50/30' : 'border-blue-300'
-                          }`}
-                        />
-                        <button
-                          type="button"
-                          onClick={handleQuickCreateCategory}
-                          className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
-                        >
-                          <Check className="w-4 h-4" />
-                        </button>
-                      </div>
-                      {quickCatError && (
-                        <p className="mt-1 text-[11px] font-medium text-red-600">{quickCatError}</p>
-                      )}
-                    </div>
-                  ) : (
-                    <div>
-                      <select
-                        required
-                        value={projectForm.category}
-                        onChange={(e) => {
-                          setProjectForm({ ...projectForm, category: e.target.value });
-                          setProjectErrors((prev) => ({ ...prev, category: '' }));
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Challenge *
+                      </label>
+                      <RichTextField
+                        value={projectForm.challenge}
+                        onChange={(val) => {
+                          setProjectForm({ ...projectForm, challenge: val });
+                          setProjectErrors((prev) => ({ ...prev, challenge: '' }));
                         }}
-                        className={`w-full px-3 py-2 rounded-xl border text-sm bg-white ${
-                          projectErrors.category ? 'border-red-400' : 'border-slate-300'
-                        }`}
-                      >
-                        <option value="">Select category</option>
-                        {categories.map((cat) => (
-                          <option key={cat._id} value={cat._id}>
-                            {cat.name}
-                          </option>
-                        ))}
-                      </select>
-                      {projectErrors.category && (
-                        <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.category}</p>
+                        label="Challenge"
+                        placeholder="Client problem or business requirement..."
+                        multiline
+                        minHeightClass="min-h-[84px]"
+                        className={`text-sm py-2 ${projectErrors.challenge ? 'border-red-400' : ''}`}
+                      />
+                      {projectErrors.challenge && (
+                        <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.challenge}</p>
                       )}
                     </div>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-slate-700">
-                    Highlight Badges / Tags (Press Enter or Add)
-                  </label>
-                  <span className="text-[11px] font-semibold text-blue-700">
-                    {(Array.isArray(projectForm.highlights) ? projectForm.highlights : []).length} added
-                  </span>
-                </div>
-                <RichTagListField
-                  items={projectForm.highlights}
-                  onChange={(items) => {
-                    setProjectForm({ ...projectForm, highlights: items });
-                    setProjectErrors((prev) => ({ ...prev, highlights: '' }));
-                  }}
-                  draft={highlightsDraft}
-                  onDraftChange={(val) => {
-                    setHighlightsDraft(val);
-                    setProjectErrors((prev) => ({ ...prev, highlights: '' }));
-                  }}
-                  validateItem={(item) => validateTagItem(item, 'Highlight badge', { requireWord: true })}
-                  label="Highlight Badges"
-                  placeholder="e.g., Beauty & Cosmetics, Shark Tank India — press Enter or paste comma-separated list"
-                />
-                {projectErrors.highlights && (
-                  <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.highlights}</p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Challenge *
-                  </label>
-                  <RichTextField
-                    value={projectForm.challenge}
-                    onChange={(val) => {
-                      setProjectForm({ ...projectForm, challenge: val });
-                      setProjectErrors((prev) => ({ ...prev, challenge: '' }));
-                    }}
-                    label="Challenge"
-                    placeholder="Client problem or business requirement..."
-                    multiline
-                    minHeightClass="min-h-[84px]"
-                    className={`text-sm py-2 ${projectErrors.challenge ? 'border-red-400' : ''}`}
-                  />
-                  {projectErrors.challenge && (
-                    <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.challenge}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Solution
-                  </label>
-                  <RichTextField
-                    value={projectForm.solution}
-                    onChange={(val) => {
-                      setProjectForm({ ...projectForm, solution: val });
-                      setProjectErrors((prev) => ({ ...prev, solution: '' }));
-                    }}
-                    label="Solution"
-                    placeholder="Architecture, key features & approach built..."
-                    multiline
-                    minHeightClass="min-h-[84px]"
-                    className={`text-sm py-2 ${projectErrors.solution ? 'border-red-400' : ''}`}
-                  />
-                  {projectErrors.solution && (
-                    <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.solution}</p>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Results / Key Outcomes
-                </label>
-                <RichBulletListField
-                  items={projectForm.results}
-                  onChange={(items) => {
-                    setProjectForm({ ...projectForm, results: items });
-                    setProjectErrors((prev) => ({ ...prev, results: '' }));
-                  }}
-                  labelPrefix="Result"
-                  placeholder="Type outcome bullet and press Enter..."
-                  addButtonLabel="Add Result Bullet"
-                />
-                {projectErrors.results && (
-                  <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.results}</p>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Client Testimonial Quote (Optional 5★ highlight box)
-                </label>
-                <RichTextField
-                  value={projectForm.clientQuote}
-                  onChange={(val) => {
-                    setProjectForm({ ...projectForm, clientQuote: val });
-                    setProjectErrors((prev) => ({ ...prev, clientQuote: '' }));
-                  }}
-                  label="Client Quote"
-                  placeholder="Optional short client feedback quote shown at bottom of case study..."
-                  className={`text-sm py-2 ${projectErrors.clientQuote ? 'border-red-400' : ''}`}
-                />
-                {projectErrors.clientQuote && (
-                  <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.clientQuote}</p>
-                )}
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-slate-700">
-                    Technologies Used (Press Enter or Add)
-                  </label>
-                  <span className="text-[11px] font-semibold text-blue-700">
-                    {(Array.isArray(projectForm.techStack) ? projectForm.techStack : []).length} added
-                  </span>
-                </div>
-                <RichTagListField
-                  items={projectForm.techStack}
-                  onChange={(items) => {
-                    setProjectForm({ ...projectForm, techStack: items });
-                    setProjectErrors((prev) => ({ ...prev, techStack: '' }));
-                  }}
-                  draft={techStackDraft}
-                  onDraftChange={(val) => {
-                    setTechStackDraft(val);
-                    setProjectErrors((prev) => ({ ...prev, techStack: '' }));
-                  }}
-                  validateItem={(item) => validateTagItem(item, 'Tech stack', { requireWord: false, maxLen: 80 })}
-                  label="Tech Stack"
-                  placeholder="e.g., AWS (EC2, S3) — press Enter or paste comma-separated list"
-                />
-                {projectErrors.techStack && (
-                  <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.techStack}</p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    YouTube Demo Link
-                  </label>
-                  <input
-                    type="url"
-                    value={projectForm.youtubeLink}
-                    onChange={(e) => {
-                      setProjectForm({ ...projectForm, youtubeLink: e.target.value });
-                      setProjectErrors((prev) => ({ ...prev, youtubeLink: '' }));
-                    }}
-                    placeholder="https://www.youtube.com/watch?v=..."
-                    className={`w-full px-3 py-2 rounded-xl border text-sm ${
-                      projectErrors.youtubeLink ? 'border-red-400 bg-red-50/30' : 'border-slate-300'
-                    }`}
-                  />
-                  {projectErrors.youtubeLink && (
-                    <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.youtubeLink}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Live Link
-                  </label>
-                  <input
-                    type="url"
-                    value={projectForm.liveLink}
-                    onChange={(e) => {
-                      setProjectForm({ ...projectForm, liveLink: e.target.value });
-                      setProjectErrors((prev) => ({ ...prev, liveLink: '' }));
-                    }}
-                    placeholder="https://your-live-project.com"
-                    className={`w-full px-3 py-2 rounded-xl border text-sm ${
-                      projectErrors.liveLink ? 'border-red-400 bg-red-50/30' : 'border-slate-300'
-                    }`}
-                  />
-                  {projectErrors.liveLink && (
-                    <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.liveLink}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    GitHub Link
-                  </label>
-                  <input
-                    type="url"
-                    value={projectForm.githubLink}
-                    onChange={(e) => {
-                      setProjectForm({ ...projectForm, githubLink: e.target.value });
-                      setProjectErrors((prev) => ({ ...prev, githubLink: '' }));
-                    }}
-                    placeholder="https://github.com/username/repo"
-                    className={`w-full px-3 py-2 rounded-xl border text-sm ${
-                      projectErrors.githubLink ? 'border-red-400 bg-red-50/30' : 'border-slate-300'
-                    }`}
-                  />
-                  {projectErrors.githubLink && (
-                    <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.githubLink}</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Multiple Images Upload */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-slate-700">
-                    Project Images (Select Multiple) *
-                  </label>
-                  <span className="text-[11px] text-slate-500">
-                    {existingImages.length + newImageFiles.length} / 10 selected
-                  </span>
-                </div>
-
-                {(existingImages.length > 0 || newImagePreviews.length > 0) && (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-                    {existingImages.map((img, idx) => (
-                      <div
-                        key={`existing-${idx}`}
-                        className="relative group rounded-lg overflow-hidden border border-slate-200 h-16 bg-slate-100"
-                      >
-                        <img
-                          src={resolveAssetUrl(img.url)}
-                          alt="Project"
-                          className="w-full h-full object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removeExistingImage(idx)}
-                          className="absolute top-1 right-1 p-0.5 rounded-full bg-slate-900/75 text-white opacity-90 hover:opacity-100 cursor-pointer"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                    {newImagePreviews.map((src, idx) => (
-                      <div
-                        key={`new-${idx}`}
-                        className="relative group rounded-lg overflow-hidden border border-blue-200 h-16 bg-slate-100"
-                      >
-                        <img
-                          src={src}
-                          alt="New upload"
-                          className="w-full h-full object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removeNewImage(idx)}
-                          className="absolute top-1 right-1 p-0.5 rounded-full bg-slate-900/75 text-white opacity-90 hover:opacity-100 cursor-pointer"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Solution
+                      </label>
+                      <RichTextField
+                        value={projectForm.solution}
+                        onChange={(val) => {
+                          setProjectForm({ ...projectForm, solution: val });
+                          setProjectErrors((prev) => ({ ...prev, solution: '' }));
+                        }}
+                        label="Solution"
+                        placeholder="Architecture, key features & approach built..."
+                        multiline
+                        minHeightClass="min-h-[84px]"
+                        className={`text-sm py-2 ${projectErrors.solution ? 'border-red-400' : ''}`}
+                      />
+                      {projectErrors.solution && (
+                        <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.solution}</p>
+                      )}
+                    </div>
                   </div>
-                )}
 
-                <label
-                  className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed text-xs font-semibold cursor-pointer ${
-                    projectErrors.images
-                      ? 'border-red-400 bg-red-50/40 text-red-700'
-                      : 'border-blue-200 bg-[#F7FAFF] hover:bg-blue-50 text-blue-700'
-                  }`}
-                >
-                  <Upload className={`w-4 h-4 ${projectErrors.images ? 'text-red-500' : 'text-blue-600'}`} />
-                  <span>Choose One or Multiple Screenshots (Uploads to Cloudinary)</span>
-                  <input
-                    type="file"
-                    multiple
-                    accept="image/*"
-                    onChange={handleMultipleImageSelect}
-                    className="hidden"
-                  />
-                </label>
-                {projectErrors.images && (
-                  <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.images}</p>
-                )}
-              </div>
-
-              <div className="pt-2 border-t border-slate-100">
-                <label className="inline-flex items-start gap-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={projectForm.isFeatured}
-                    onChange={(e) =>
-                      setProjectForm({ ...projectForm, isFeatured: e.target.checked })
-                    }
-                    className="w-4 h-4 mt-0.5 rounded text-blue-600"
-                  />
                   <div>
-                    <div className="text-xs font-semibold text-slate-800">
-                      Show in Top 5 Portfolio (Featured)
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Results / Key Outcomes
+                    </label>
+                    <RichBulletListField
+                      items={projectForm.results}
+                      onChange={(items) => {
+                        setProjectForm({ ...projectForm, results: items });
+                        setProjectErrors((prev) => ({ ...prev, results: '' }));
+                      }}
+                      labelPrefix="Result"
+                      placeholder="Type outcome bullet and press Enter..."
+                      addButtonLabel="Add Result Bullet"
+                    />
+                    {projectErrors.results && (
+                      <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.results}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Client Testimonial Quote (Optional 5★ highlight box)
+                    </label>
+                    <RichTextField
+                      value={projectForm.clientQuote}
+                      onChange={(val) => {
+                        setProjectForm({ ...projectForm, clientQuote: val });
+                        setProjectErrors((prev) => ({ ...prev, clientQuote: '' }));
+                      }}
+                      label="Client Quote"
+                      placeholder="Optional short client feedback quote shown at bottom of case study..."
+                      className={`text-sm py-2 ${projectErrors.clientQuote ? 'border-red-400' : ''}`}
+                    />
+                    {projectErrors.clientQuote && (
+                      <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.clientQuote}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-slate-700">
+                        Technologies Used (Press Enter or Add)
+                      </label>
+                      <span className="text-[11px] font-semibold text-blue-700">
+                        {(Array.isArray(projectForm.techStack) ? projectForm.techStack : []).length} added
+                      </span>
                     </div>
-                    <div className="text-[11px] text-slate-500">
-                      Checked projects appear first automatically when generating a portfolio.
+                    <RichTagListField
+                      items={projectForm.techStack}
+                      onChange={(items) => {
+                        setProjectForm({ ...projectForm, techStack: items });
+                        setProjectErrors((prev) => ({ ...prev, techStack: '' }));
+                      }}
+                      draft={techStackDraft}
+                      onDraftChange={(val) => {
+                        setTechStackDraft(val);
+                        setProjectErrors((prev) => ({ ...prev, techStack: '' }));
+                      }}
+                      validateItem={(item) => validateTagItem(item, 'Tech stack', { requireWord: false, maxLen: 80 })}
+                      label="Tech Stack"
+                      placeholder="e.g., AWS (EC2, S3) — press Enter or paste comma-separated list"
+                    />
+                    {projectErrors.techStack && (
+                      <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.techStack}</p>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        YouTube Demo Link
+                      </label>
+                      <input
+                        type="url"
+                        value={projectForm.youtubeLink}
+                        onChange={(e) => {
+                          setProjectForm({ ...projectForm, youtubeLink: e.target.value });
+                          setProjectErrors((prev) => ({ ...prev, youtubeLink: '' }));
+                        }}
+                        placeholder="https://www.youtube.com/watch?v=..."
+                        className={`w-full px-3 py-2 rounded-xl border text-sm ${projectErrors.youtubeLink ? 'border-red-400 bg-red-50/30' : 'border-slate-300'
+                          }`}
+                      />
+                      {projectErrors.youtubeLink && (
+                        <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.youtubeLink}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Live Link
+                      </label>
+                      <input
+                        type="url"
+                        value={projectForm.liveLink}
+                        onChange={(e) => {
+                          setProjectForm({ ...projectForm, liveLink: e.target.value });
+                          setProjectErrors((prev) => ({ ...prev, liveLink: '' }));
+                        }}
+                        placeholder="https://your-live-project.com"
+                        className={`w-full px-3 py-2 rounded-xl border text-sm ${projectErrors.liveLink ? 'border-red-400 bg-red-50/30' : 'border-slate-300'
+                          }`}
+                      />
+                      {projectErrors.liveLink && (
+                        <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.liveLink}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        GitHub Link
+                      </label>
+                      <input
+                        type="url"
+                        value={projectForm.githubLink}
+                        onChange={(e) => {
+                          setProjectForm({ ...projectForm, githubLink: e.target.value });
+                          setProjectErrors((prev) => ({ ...prev, githubLink: '' }));
+                        }}
+                        placeholder="https://github.com/username/repo"
+                        className={`w-full px-3 py-2 rounded-xl border text-sm ${projectErrors.githubLink ? 'border-red-400 bg-red-50/30' : 'border-slate-300'
+                          }`}
+                      />
+                      {projectErrors.githubLink && (
+                        <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.githubLink}</p>
+                      )}
                     </div>
                   </div>
-                </label>
-              </div>
 
-              </div>
+                  {/* Multiple Images Upload */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-xs font-semibold text-slate-700">
+                        Project Images (Select Multiple) *
+                      </label>
+                      <span className="text-[11px] text-slate-500">
+                        {existingImages.length + newImageFiles.length} / 10 selected
+                      </span>
+                    </div>
 
-              {/* Sticky Footer Actions */}
-              <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowProjectModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer shadow-xs"
-                >
-                  {submitting
-                    ? 'Uploading & Saving...'
-                    : editingProject
-                      ? 'Save Changes'
-                      : 'Add Project'}
-                </button>
-              </div>
-            </form>
+                    {(existingImages.length > 0 || newImagePreviews.length > 0) && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+                        {existingImages.map((img, idx) => (
+                          <div
+                            key={`existing-${idx}`}
+                            className="relative group rounded-lg overflow-hidden border border-slate-200 h-16 bg-slate-100"
+                          >
+                            <img
+                              src={resolveAssetUrl(img.url)}
+                              alt="Project"
+                              className="w-full h-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeExistingImage(idx)}
+                              className="absolute top-1 right-1 p-0.5 rounded-full bg-slate-900/75 text-white opacity-90 hover:opacity-100 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                        {newImagePreviews.map((src, idx) => (
+                          <div
+                            key={`new-${idx}`}
+                            className="relative group rounded-lg overflow-hidden border border-blue-200 h-16 bg-slate-100"
+                          >
+                            <img
+                              src={src}
+                              alt="New upload"
+                              className="w-full h-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeNewImage(idx)}
+                              className="absolute top-1 right-1 p-0.5 rounded-full bg-slate-900/75 text-white opacity-90 hover:opacity-100 cursor-pointer"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <label
+                      className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed text-xs font-semibold cursor-pointer ${projectErrors.images
+                          ? 'border-red-400 bg-red-50/40 text-red-700'
+                          : 'border-blue-200 bg-[#F7FAFF] hover:bg-blue-50 text-blue-700'
+                        }`}
+                    >
+                      <Upload className={`w-4 h-4 ${projectErrors.images ? 'text-red-500' : 'text-blue-600'}`} />
+                      <span>Choose One or Multiple Screenshots</span>
+                      <input
+                        type="file"
+                        multiple
+                        accept="image/*"
+                        onChange={handleMultipleImageSelect}
+                        className="hidden"
+                      />
+                    </label>
+                    {projectErrors.images && (
+                      <p className="mt-1 text-[11px] font-medium text-red-600">{projectErrors.images}</p>
+                    )}
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100">
+                    <label className="inline-flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={projectForm.isFeatured}
+                        onChange={(e) =>
+                          setProjectForm({ ...projectForm, isFeatured: e.target.checked })
+                        }
+                        className="w-4 h-4 mt-0.5 rounded text-blue-600"
+                      />
+                      <div>
+                        <div className="text-xs font-semibold text-slate-800">
+                          Show in Top 5 Portfolio (Featured)
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Checked projects appear first automatically when generating a portfolio.
+                        </div>
+                      </div>
+                    </label>
+                  </div>
+
+                </div>
+
+                {/* Sticky Footer Actions */}
+                <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-slate-100 bg-slate-50/70 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowProjectModal(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer shadow-xs"
+                  >
+                    {submitting
+                      ? 'Uploading & Saving...'
+                      : editingProject
+                        ? 'Save Changes'
+                        : 'Add Project'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
         </RichTextProvider>
       )}
     </div>
