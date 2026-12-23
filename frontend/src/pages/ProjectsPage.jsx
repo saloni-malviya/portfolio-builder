@@ -524,7 +524,7 @@ export default function ProjectsPage() {
 
     const resultsErr = validateTagItems(cleanResults, 'Result', {
       requireWord: true,
-      maxItemLen: 300,
+      maxLen: null,
     });
     if (resultsErr) nextErrors.results = resultsErr;
 

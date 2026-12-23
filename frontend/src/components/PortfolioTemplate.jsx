@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { resolveAssetUrl } from '../utils/url';
 import { extractBlockSpacingStyle, formatRichHtml, stripRichText } from '../utils/richText';
+import { paginateSingleProject } from '../utils/projectPagination';
 import { RichTextField } from './RichTextEditor';
 
 const PDF_FONT_STYLE = {
@@ -81,9 +82,9 @@ function ProjectImageFrame({
   editMode,
   onUpdateProjectField,
   onSelectSection,
+  defaultHeight = 165,
 }) {
   const frameRef = useRef(null);
-  const defaultHeight = 165;
   const rawHeight = Number(project?.imageHeight);
   const boxHeight = Number.isFinite(rawHeight) && rawHeight > 0
     ? Math.max(90, Math.min(250, Math.round(rawHeight)))
@@ -998,17 +999,15 @@ export default function PortfolioTemplate({
         />
       </section>
 
-      {/* ==================== PAGES 5+: FEATURED PROJECTS (1 CASE STUDY PER PAGE) ==================== */}
-      {projectList.map((project, idx) => {
-        pageNum += 1;
-        const currentPageNumber = pageNum;
-        const isFirstProjectPage = idx === 0;
+      {/* ==================== PAGES 5+: FEATURED PROJECTS (AUTO-PAGINATED, FRESH PAGE PER PROJECT) ==================== */}
+      {projectList.flatMap((project, idx) => {
+        const parts = paginateSingleProject(project, {
+          isFirstProjectSection: idx === 0,
+          fontScale,
+          categoryName,
+          editMode,
+        });
         const imgUrls = getProjectImageUrls(project);
-        const challengeText = project?.challenge || project?.description || '';
-        const solutionText = project?.solution || '';
-        const techCount = (project?.techStack || []).filter(hasText).length;
-        const isDenseCard =
-          techCount > 12 || (challengeText.length + solutionText.length > 540 && hasText(project?.clientQuote));
         const highlights =
           project?.highlights && project.highlights.length > 0
             ? project.highlights
@@ -1016,268 +1015,288 @@ export default function PortfolioTemplate({
               ? [categoryName]
               : [];
 
-        return (
-          <section
-            key={project?.projectId || project?._id || `empty-${idx}`}
-            ref={isFirstProjectPage ? projectsRef : undefined}
-            className="a4-page scroll-mt-24 px-13 py-8"
-          >
-            <div className="flex-1 flex flex-col pb-3">
-              {isFirstProjectPage && (
-                <EditableRegion
-                  editMode={editMode}
-                  label="Featured Projects Heading"
-                  onEdit={() => onSelectSection?.('projects')}
-                >
-                  <SectionHeading
-                    title={templateData.page3Heading || 'Featured Projects'}
-                    accent={accent}
-                    sz={sz}
-                    underlined
+        return parts.map((part, partIdx) => {
+          pageNum += 1;
+          const currentPageNumber = pageNum;
+          const isVeryFirstSectionPage = idx === 0 && partIdx === 0;
+          const isTightCard = part.fitMode === 'tight';
+          const isDenseCard = part.isDense;
+          const projId = project ? String(project.projectId || project._id) : `empty-${idx}`;
+
+          return (
+            <section
+              key={`${projId}-part-${partIdx}`}
+              ref={isVeryFirstSectionPage ? projectsRef : undefined}
+              className="a4-page scroll-mt-24 px-13 py-8"
+            >
+              <div className="flex-1 flex flex-col pb-3">
+                {isVeryFirstSectionPage && (
+                  <EditableRegion
                     editMode={editMode}
-                    onChange={onUpdateField ? (val) => onUpdateField('page3Heading', val) : undefined}
                     label="Featured Projects Heading"
-                    onFocusSection={() => onSelectSection?.('projects')}
-                  />
-                </EditableRegion>
-              )}
-
-              {!project ? (
-                <div
-                  className="border-2 border-dashed border-slate-200 rounded-2xl p-12 text-center text-slate-500 mt-4"
-                  style={sz(14)}
-                >
-                  Select projects in the editor panel to display featured case studies here.
-                </div>
-              ) : (
-                <EditableRegion
-                  editMode={editMode}
-                  label={`Project ${idx + 1}`}
-                  onEdit={() => onSelectSection?.('projects')}
-                  className="flex-1 flex flex-col"
-                >
-                  <div
-                    className={`flex-1 flex flex-col rounded-xl border border-slate-300 bg-white ${
-                      isDenseCard ? 'p-5 space-y-2.5' : 'p-6 space-y-4'
-                    }`}
+                    onEdit={() => onSelectSection?.('projects')}
                   >
-                    {imgUrls.length > 0 && (
-                      <ProjectImageFrame
-                        project={project}
-                        imgUrls={imgUrls}
-                        editMode={editMode}
-                        onUpdateProjectField={onUpdateProjectField}
-                        onSelectSection={onSelectSection}
-                      />
-                    )}
+                    <SectionHeading
+                      title={templateData.page3Heading || 'Featured Projects'}
+                      accent={accent}
+                      sz={sz}
+                      underlined
+                      editMode={editMode}
+                      onChange={onUpdateField ? (val) => onUpdateField('page3Heading', val) : undefined}
+                      label="Featured Projects Heading"
+                      onFocusSection={() => onSelectSection?.('projects')}
+                    />
+                  </EditableRegion>
+                )}
 
-                    <div className="flex items-start justify-between gap-3">
-                      {(() => {
-                        const safeLiveUrl =
-                          project.liveLink && /^https?:\/\//i.test(String(project.liveLink).trim())
-                            ? String(project.liveLink).trim()
-                            : '';
-                        const titleContent = (
-                          <InlineText
-                            value={project.title}
-                            onChange={
-                              onUpdateProjectField
-                                ? (val) => onUpdateProjectField(String(project.projectId || project._id), 'title', val)
-                                : undefined
-                            }
-                            editMode={editMode}
-                            multiline
-                            label={`Project ${idx + 1} Title`}
-                            defaultBold
-                            onFocusSection={() => onSelectSection?.('projects')}
-                          />
-                        );
-                        return (
-                          <h3 className="font-bold leading-snug flex-1 min-w-0" style={{ color: accent, ...sz(20) }}>
-                            {!editMode && safeLiveUrl ? (
-                              <a
-                                href={safeLiveUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="hover:underline hover:opacity-85 transition-opacity"
-                              >
-                                {titleContent}
-                              </a>
-                            ) : (
-                              titleContent
-                            )}
-                          </h3>
-                        );
-                      })()}
-                      {(project.githubLink || project.youtubeLink) && (
-                        <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
-                          {project.githubLink && (
-                            <a
-                              href={project.githubLink}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold hover:underline"
-                              style={sz(11)}
-                            >
-                              <Github className="w-3 h-3" /> GitHub
-                            </a>
+                {!project ? (
+                  <div
+                    className="border-2 border-dashed border-slate-200 rounded-2xl p-12 text-center text-slate-500 mt-4"
+                    style={sz(14)}
+                  >
+                    Select projects in the editor panel to display featured case studies here.
+                  </div>
+                ) : (
+                  <EditableRegion
+                    editMode={editMode}
+                    label={`Project ${idx + 1}${parts.length > 1 ? ` (Part ${partIdx + 1})` : ''}`}
+                    onEdit={() => onSelectSection?.('projects')}
+                    className="flex-1 flex flex-col"
+                  >
+                      <div
+                        className={`flex-1 flex flex-col rounded-xl border border-slate-300 bg-white ${
+                          isTightCard ? 'p-4 space-y-2' : isDenseCard ? 'p-5 space-y-2.5' : 'p-6 space-y-4'
+                        }`}
+                      >
+                        {part.showHeader && (
+                        <>
+                          {imgUrls.length > 0 && (
+                            <ProjectImageFrame
+                              project={project}
+                              imgUrls={imgUrls}
+                              editMode={editMode}
+                              onUpdateProjectField={onUpdateProjectField}
+                              onSelectSection={onSelectSection}
+                              defaultHeight={isTightCard ? 145 : 165}
+                            />
                           )}
-                          {project.youtubeLink && (
-                            <a
-                              href={project.youtubeLink}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 text-red-600 font-semibold hover:underline"
-                              style={sz(11)}
-                            >
-                              <PlayCircle className="w-3 h-3" /> Demo
-                            </a>
-                          )}
-                        </div>
-                      )}
-                    </div>
 
-                    {highlights.filter(hasText).length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {highlights.slice(0, 4).map((tag, tagIdx) => {
-                          if (!hasText(tag)) return null;
-                          const projId = String(project.projectId || project._id);
-                          return (
-                            <span
-                              key={tagIdx}
-                              className="px-3 py-1 rounded-md font-bold"
-                              style={{ backgroundColor: '#E0F2FE', color: accent, ...sz(12) }}
-                            >
-                              <InlineText
-                                value={tag}
-                                onChange={
-                                  onUpdateProjectArrayItem && project.highlights?.length > 0
-                                    ? (val) => onUpdateProjectArrayItem(projId, 'highlights', tagIdx, val)
-                                    : undefined
-                                }
-                                editMode={editMode}
-                                multiline
-                                label={`Project ${idx + 1} Badge`}
-                                defaultBold
-                                onFocusSection={() => onSelectSection?.('projects')}
-                              />
-                            </span>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {(editMode || hasText(challengeText)) && (
-                      <div>
-                        <h4 className="font-bold text-slate-900 mb-1" style={sz(16)}>
-                          Challenge
-                        </h4>
-                        <p className="text-slate-700 leading-[1.48] whitespace-pre-line" style={sz(15)}>
-                          <InlineText
-                            value={challengeText}
-                            onChange={
-                              onUpdateProjectField
-                                ? (val) => onUpdateProjectField(String(project.projectId || project._id), 'challenge', val)
-                                : undefined
-                            }
-                            editMode={editMode}
-                            asBlock
-                            label={`Project ${idx + 1} Challenge`}
-                            onFocusSection={() => onSelectSection?.('projects')}
-                          />
-                        </p>
-                      </div>
-                    )}
-
-                    {hasText(solutionText) && (
-                      <div>
-                        <h4 className="font-bold text-slate-900 mb-1" style={sz(16)}>
-                          Solution
-                        </h4>
-                        <p className="text-slate-700 leading-[1.48] whitespace-pre-line" style={sz(15)}>
-                          <InlineText
-                            value={solutionText}
-                            onChange={
-                              onUpdateProjectField
-                                ? (val) => onUpdateProjectField(String(project.projectId || project._id), 'solution', val)
-                                : undefined
-                            }
-                            editMode={editMode}
-                            asBlock
-                            label={`Project ${idx + 1} Solution`}
-                            onFocusSection={() => onSelectSection?.('projects')}
-                          />
-                        </p>
-                      </div>
-                    )}
-
-                    {(() => {
-                      const techItems = (project.techStack || [])
-                        .map((tech, tIdx) => ({ tech, tIdx }))
-                        .filter((item) => hasText(item.tech));
-                      const count = techItems.length;
-                      if (count === 0) return null;
-
-                      const isWrapMode = count > 12;
-                      const gridClass =
-                        count === 1
-                          ? 'grid grid-cols-1 gap-2'
-                          : count === 2
-                            ? 'grid grid-cols-2 gap-2'
-                            : count === 3
-                              ? 'grid grid-cols-3 gap-2'
-                              : isWrapMode
-                                ? 'flex flex-wrap gap-1.5'
-                                : count > 8
-                                  ? 'grid grid-cols-4 gap-1.5'
-                                  : 'grid grid-cols-4 gap-2';
-
-                      const cellClass = isWrapMode
-                        ? 'rounded-lg bg-[#F8FAFC] border border-slate-200 py-1 px-2.5 text-center font-normal text-slate-700 leading-tight break-words'
-                        : count > 8
-                          ? 'rounded-lg bg-[#F8FAFC] border border-slate-200 py-1.5 px-2 text-center font-normal text-slate-700 leading-tight flex items-center justify-center break-words'
-                          : 'rounded-lg bg-[#F8FAFC] border border-slate-200 py-3 px-2.5 text-center font-normal text-slate-700 leading-tight flex items-center justify-center break-words';
-
-                      const cellSize = isWrapMode ? 11 : count > 8 ? 11.5 : 12;
-                      const projId = String(project.projectId || project._id);
-
-                      return (
-                        <div>
-                          <h4 className="font-bold text-slate-900 mb-1.5" style={sz(16)}>
-                            Technologies Used
-                          </h4>
-                          <div className={gridClass}>
-                            {techItems.map(({ tech, tIdx }) => (
-                              <div key={tIdx} className={cellClass} style={sz(cellSize)}>
+                          <div className="flex items-start justify-between gap-3">
+                            {(() => {
+                              const safeLiveUrl =
+                                project.liveLink && /^https?:\/\//i.test(String(project.liveLink).trim())
+                                  ? String(project.liveLink).trim()
+                                  : '';
+                              const titleContent = (
                                 <InlineText
-                                  value={tech}
+                                  value={project.title}
                                   onChange={
-                                    onUpdateProjectArrayItem
-                                      ? (val) => onUpdateProjectArrayItem(projId, 'techStack', tIdx, val)
+                                    onUpdateProjectField
+                                      ? (val) => onUpdateProjectField(projId, 'title', val)
                                       : undefined
                                   }
                                   editMode={editMode}
                                   multiline
-                                  label={`Project ${idx + 1} Tech`}
+                                  label={`Project ${idx + 1} Title`}
+                                  defaultBold
                                   onFocusSection={() => onSelectSection?.('projects')}
                                 />
+                              );
+                              return (
+                                <h3 className="font-bold leading-snug flex-1 min-w-0" style={{ color: accent, ...sz(20) }}>
+                                  {!editMode && safeLiveUrl ? (
+                                    <a
+                                      href={safeLiveUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="hover:underline hover:opacity-85 transition-opacity"
+                                    >
+                                      {titleContent}
+                                    </a>
+                                  ) : (
+                                    titleContent
+                                  )}
+                                </h3>
+                              );
+                            })()}
+                            {(project.githubLink || project.youtubeLink) && (
+                              <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+                                {project.githubLink && (
+                                  <a
+                                    href={project.githubLink}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold hover:underline"
+                                    style={sz(11)}
+                                  >
+                                    <Github className="w-3 h-3" /> GitHub
+                                  </a>
+                                )}
+                                {project.youtubeLink && (
+                                  <a
+                                    href={project.youtubeLink}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 text-red-600 font-semibold hover:underline"
+                                    style={sz(11)}
+                                  >
+                                    <PlayCircle className="w-3 h-3" /> Demo
+                                  </a>
+                                )}
                               </div>
-                            ))}
+                            )}
                           </div>
-                        </div>
-                      );
-                    })()}
 
-                    {project.results && project.results.filter(hasText).length > 0 && (
-                      <div>
-                        <h4 className="font-bold text-slate-900 mb-1.5" style={sz(16)}>
-                          Results
-                        </h4>
-                        <ul className={isDenseCard ? 'space-y-1' : 'space-y-1.5'}>
-                          {project.results.slice(0, 6).map((resLine, rIdx) => {
-                            if (!hasText(resLine)) return null;
-                            const projId = String(project.projectId || project._id);
-                            return (
+                          {highlights.filter(hasText).length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              {highlights.slice(0, 4).map((tag, tagIdx) => {
+                                if (!hasText(tag)) return null;
+                                return (
+                                  <span
+                                    key={tagIdx}
+                                    className="px-3 py-1 rounded-md font-bold"
+                                    style={{ backgroundColor: '#E0F2FE', color: accent, ...sz(12) }}
+                                  >
+                                    <InlineText
+                                      value={tag}
+                                      onChange={
+                                        onUpdateProjectArrayItem && project.highlights?.length > 0
+                                          ? (val) => onUpdateProjectArrayItem(projId, 'highlights', tagIdx, val)
+                                          : undefined
+                                      }
+                                      editMode={editMode}
+                                      multiline
+                                      label={`Project ${idx + 1} Badge`}
+                                      defaultBold
+                                      onFocusSection={() => onSelectSection?.('projects')}
+                                    />
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </>
+                      )}
+
+                      {part.challengePart && (
+                        <div>
+                          <h4 className="font-bold text-slate-900 mb-1" style={sz(16)}>
+                            Challenge
+                          </h4>
+                          <p className="text-slate-700 leading-[1.48] whitespace-pre-line" style={sz(15)}>
+                            <InlineText
+                              value={part.challengePart.html}
+                              onChange={
+                                onUpdateProjectField
+                                  ? (val) => {
+                                      if (part.challengePart.allChunks.length <= 1) {
+                                        onUpdateProjectField(projId, 'challenge', val);
+                                      } else {
+                                        const next = [...part.challengePart.allChunks];
+                                        next[part.challengePart.chunkIdx] = val;
+                                        onUpdateProjectField(projId, 'challenge', next.join('\n'));
+                                      }
+                                    }
+                                  : undefined
+                              }
+                              editMode={editMode}
+                              asBlock
+                              label={`Project ${idx + 1} Challenge`}
+                              onFocusSection={() => onSelectSection?.('projects')}
+                            />
+                          </p>
+                        </div>
+                      )}
+
+                      {part.solutionPart && (
+                        <div>
+                          <h4 className="font-bold text-slate-900 mb-1" style={sz(16)}>
+                            Solution
+                          </h4>
+                          <p className="text-slate-700 leading-[1.48] whitespace-pre-line" style={sz(15)}>
+                            <InlineText
+                              value={part.solutionPart.html}
+                              onChange={
+                                onUpdateProjectField
+                                  ? (val) => {
+                                      if (part.solutionPart.allChunks.length <= 1) {
+                                        onUpdateProjectField(projId, 'solution', val);
+                                      } else {
+                                        const next = [...part.solutionPart.allChunks];
+                                        next[part.solutionPart.chunkIdx] = val;
+                                        onUpdateProjectField(projId, 'solution', next.join('\n'));
+                                      }
+                                    }
+                                  : undefined
+                              }
+                              editMode={editMode}
+                              asBlock
+                              label={`Project ${idx + 1} Solution`}
+                              onFocusSection={() => onSelectSection?.('projects')}
+                            />
+                          </p>
+                        </div>
+                      )}
+
+                      {part.techPart && part.techPart.items.length > 0 && (() => {
+                        const techItems = part.techPart.items;
+                        const count = part.techPart.isContinued ? part.techPart.totalTechCount : techItems.length;
+                        const isWrapMode = count > 12;
+                        const gridClass =
+                          techItems.length === 1
+                            ? 'grid grid-cols-1 gap-2'
+                            : techItems.length === 2
+                              ? 'grid grid-cols-2 gap-2'
+                              : techItems.length === 3
+                                ? 'grid grid-cols-3 gap-2'
+                                : isWrapMode
+                                  ? 'flex flex-wrap gap-1.5'
+                                  : count > 8
+                                    ? 'grid grid-cols-4 gap-1.5'
+                                    : 'grid grid-cols-4 gap-2';
+
+                        const cellClass = isWrapMode
+                          ? 'rounded-lg bg-[#F8FAFC] border border-slate-200 py-1 px-2.5 text-center font-normal text-slate-700 leading-tight break-words'
+                          : count > 8
+                            ? `rounded-lg bg-[#F8FAFC] border border-slate-200 ${isTightCard ? 'py-1' : 'py-1.5'} px-2 text-center font-normal text-slate-700 leading-tight flex items-center justify-center break-words`
+                            : `rounded-lg bg-[#F8FAFC] border border-slate-200 ${isTightCard ? 'py-2' : 'py-3'} px-2.5 text-center font-normal text-slate-700 leading-tight flex items-center justify-center break-words`;
+
+                        const cellSize = isWrapMode ? 11 : count > 8 ? 11.5 : 12;
+
+                        return (
+                          <div>
+                            <h4 className="font-bold text-slate-900 mb-1.5" style={sz(16)}>
+                              Technologies Used
+                            </h4>
+                            <div className={gridClass}>
+                              {techItems.map(({ tech, tIdx }) => (
+                                <div key={tIdx} className={cellClass} style={sz(cellSize)}>
+                                  <InlineText
+                                    value={tech}
+                                    onChange={
+                                      onUpdateProjectArrayItem
+                                        ? (val) => onUpdateProjectArrayItem(projId, 'techStack', tIdx, val)
+                                        : undefined
+                                    }
+                                    editMode={editMode}
+                                    multiline
+                                    label={`Project ${idx + 1} Tech`}
+                                    onFocusSection={() => onSelectSection?.('projects')}
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                      {part.resultsPart && part.resultsPart.items.length > 0 && (
+                        <div>
+                          <h4 className="font-bold text-slate-900 mb-1.5" style={sz(16)}>
+                            Results
+                          </h4>
+                          <ul className={isTightCard ? 'space-y-0.5' : isDenseCard ? 'space-y-1' : 'space-y-1.5'}>
+                            {part.resultsPart.items.map(({ text: resLine, rIdx }) => (
                               <li key={rIdx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(15)}>
                                 <span
                                   className="w-1.5 h-1.5 rounded-full mt-2 shrink-0"
@@ -1299,53 +1318,53 @@ export default function PortfolioTemplate({
                                   />
                                 </span>
                               </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    )}
-
-                    {hasText(project.clientQuote) && (
-                      <div className={isDenseCard ? 'mt-auto pt-1' : 'mt-auto pt-2'}>
-                        <div className="bg-[#F8FAFC] border-l-4 border-emerald-500 rounded-r-lg p-4.5">
-                          <StarRow rating="5" />
-                          <p
-                            className="italic text-slate-700 leading-relaxed"
-                            style={{ ...sz(13.5), ...extractBlockSpacingStyle(project.clientQuote) }}
-                          >
-                            <InlineText
-                              value={project.clientQuote}
-                              onChange={
-                                onUpdateProjectField
-                                  ? (val) => onUpdateProjectField(String(project.projectId || project._id), 'clientQuote', val)
-                                  : undefined
-                              }
-                              editMode={editMode}
-                              multiline
-                              preserveInline
-                              label={`Project ${idx + 1} Quote`}
-                              onFocusSection={() => onSelectSection?.('projects')}
-                            />
-                          </p>
+                            ))}
+                          </ul>
                         </div>
-                      </div>
-                    )}
-                  </div>
-                </EditableRegion>
-              )}
-            </div>
+                      )}
 
-            <PageFooter
-              companyName={templateData.companyName}
-              footerLabel={footerLabel}
-              pageNumber={currentPageNumber}
-              sz={sz}
-              editMode={editMode}
-              onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
-              onFocusSection={() => onSelectSection?.('cover')}
-            />
-          </section>
-        );
+                      {part.showQuote && (
+                        <div className={!part.isContinuation ? (isTightCard ? 'mt-auto pt-0.5' : isDenseCard ? 'mt-auto pt-1' : 'mt-auto pt-2') : 'pt-2'}>
+                          <div className={`bg-[#F8FAFC] border-l-4 border-emerald-500 rounded-r-lg ${isTightCard ? 'p-3.5' : 'p-4.5'}`}>
+                            <StarRow rating="5" />
+                            <p
+                              className="italic text-slate-700 leading-relaxed"
+                              style={{ ...sz(13.5), ...extractBlockSpacingStyle(project.clientQuote) }}
+                            >
+                              <InlineText
+                                value={project.clientQuote}
+                                onChange={
+                                  onUpdateProjectField
+                                    ? (val) => onUpdateProjectField(projId, 'clientQuote', val)
+                                    : undefined
+                                }
+                                editMode={editMode}
+                                multiline
+                                preserveInline
+                                label={`Project ${idx + 1} Quote`}
+                                onFocusSection={() => onSelectSection?.('projects')}
+                              />
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </EditableRegion>
+                )}
+              </div>
+
+              <PageFooter
+                companyName={templateData.companyName}
+                footerLabel={footerLabel}
+                pageNumber={currentPageNumber}
+                sz={sz}
+                editMode={editMode}
+                onUpdateFooterLabel={onUpdateField ? (val) => onUpdateField('portfolioFooterLabel', val) : undefined}
+                onFocusSection={() => onSelectSection?.('cover')}
+              />
+            </section>
+          );
+        });
       })}
 
       {/* ==================== CLIENT TESTIMONIALS ==================== */}

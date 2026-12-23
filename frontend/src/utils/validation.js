@@ -78,11 +78,12 @@ export const validateReadableText = (
   return null;
 };
 
-export const validateTagItem = (rawHtmlOrText, label = 'Tag', { requireWord = true, maxLen = 140 } = {}) => {
+export const validateTagItem = (rawHtmlOrText, label = 'Tag', { requireWord = true, maxLen = 140, maxItemLen } = {}) => {
   const plain = collapseSpaces(stripRichText(rawHtmlOrText));
   if (!plain) return null;
-  if (plain.length > maxLen) {
-    return `Each ${label} item cannot exceed ${maxLen} characters`;
+  const limit = maxItemLen !== undefined ? maxItemLen : maxLen;
+  if (limit && plain.length > limit) {
+    return `Each ${label} item cannot exceed ${limit} characters`;
   }
   const ok = requireWord ? hasAlphabeticWord(plain) : countLetters(plain) >= 1;
   if (!ok) {

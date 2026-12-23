@@ -77,13 +77,14 @@ const validateReadableText = (
   return null;
 };
 
-const validateTagItems = (items = [], label, { requireWord = true, maxItemLen = 140 } = {}) => {
+const validateTagItems = (items = [], label, { requireWord = true, maxItemLen = 140, maxLen } = {}) => {
   if (!Array.isArray(items)) return null;
+  const limit = maxLen !== undefined ? maxLen : maxItemLen;
   for (const raw of items) {
     const plain = collapseSpaces(stripRichText(raw));
     if (!plain) continue;
-    if (plain.length > maxItemLen) {
-      return `Each ${label} item cannot exceed ${maxItemLen} characters`;
+    if (limit && plain.length > limit) {
+      return `Each ${label} item cannot exceed ${limit} characters`;
     }
     const ok = requireWord ? hasAlphabeticWord(plain) : countLetters(plain) >= 1;
     if (!ok) {
