@@ -4,6 +4,7 @@ const env = require('../config/env');
 const portfolioService = require('./portfolioService');
 const AppError = require('../utils/AppError');
 const { escapeHtml, formatRichHtml, stripRichText } = require('../utils/richText');
+const { paginateSingleProject } = require('../utils/projectPagination');
 
 const BROWSER_PATHS = [
   env.chromeExecutablePath,
@@ -70,64 +71,73 @@ const buildFallbackHtml = (portfolio) => {
     </div>`;
 
   const projectPagesHtml = projects
-    .map((proj, idx) => {
-      pageNum += 1;
-      const pNum = pageNum;
-      const isFirst = idx === 0;
-      if (!proj) {
-        return `<section class="page"><div>${isFirst ? `<h2 class="sec-h">${formatRichHtml(t.page3Heading || 'Featured Projects')}</h2>` : ''}<p style="color:#64748b;font-size:${sz(14)};">No projects selected.</p></div>${isFirst ? footer(pNum) : ''}</section>`;
-      }
-      const imgs = (proj.images || []).slice(0, 3);
-      const defaultImgH = 165;
-      const rawImgH = Number(proj.imageHeight);
-      const imgHeight = Number.isFinite(rawImgH) && rawImgH > 0
-        ? Math.max(90, Math.min(250, Math.round(rawImgH)))
-        : defaultImgH;
-      const imgFit = proj.imageFit === 'cover' ? 'cover' : 'contain';
-      const challenge = proj.challenge || proj.description || '';
-      const highlights = proj.highlights && proj.highlights.filter(hasText).length > 0 ? proj.highlights.filter(hasText) : [categoryName];
-      const techStack = (proj.techStack || []).filter(hasText);
-      const results = (proj.results || []).filter(hasText);
-      const techGridHtml = (() => {
-        const count = techStack.length;
-        if (count === 0) return '';
-        const gridStyle =
-          count > 12
-            ? 'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;'
-            : `display:grid;grid-template-columns:repeat(${count < 4 ? count : 4},1fr);gap:${count > 8 ? '6px' : '8px'};margin-top:8px;`;
-        const cellStyle =
-          count > 12
-            ? `background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:4px 10px;text-align:center;font-size:${sz(11)};line-height:1.25;`
-            : `background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:${count > 8 ? '6px' : '11px'} 8px;text-align:center;font-size:${sz(count > 8 ? 11.5 : 12)};line-height:1.25;display:flex;align-items:center;justify-content:center;`;
-        return `<h4 class="sub-h">Technologies Used</h4><div style="${gridStyle}">${techStack
-          .map((tech) => `<div style="${cellStyle}">${formatRichHtml(tech)}</div>`)
-          .join('')}</div>`;
-      })();
+    .flatMap((proj, idx) => {
+      const parts = paginateSingleProject(proj, {
+        isFirstProjectSection: idx === 0,
+        fontScale,
+        categoryName,
+        editMode: false,
+      });
 
-      const safeLiveUrl =
-        proj.liveLink && /^https?:\/\//i.test(String(proj.liveLink).trim())
-          ? String(proj.liveLink).trim()
-          : '';
-      const sideLinksHtml =
-        proj.githubLink || proj.youtubeLink
-          ? `<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">${
-              proj.githubLink
-                ? `<a href="${escapeHtml(proj.githubLink)}" target="_blank" rel="noreferrer" style="background:#f1f5f9;color:#334155;font-size:${sz(11)};font-weight:600;padding:2px 8px;border-radius:4px;text-decoration:none;">GitHub</a>`
-                : ''
-            }${
-              proj.youtubeLink
-                ? `<a href="${escapeHtml(proj.youtubeLink)}" target="_blank" rel="noreferrer" style="background:#fef2f2;color:#dc2626;font-size:${sz(11)};font-weight:600;padding:2px 8px;border-radius:4px;text-decoration:none;">Demo</a>`
-                : ''
-            }</div>`
-          : '';
+      return parts.map((part, partIdx) => {
+        pageNum += 1;
+        const pNum = pageNum;
+        const isVeryFirst = idx === 0 && partIdx === 0;
+        if (!proj) {
+          return `<section class="page" style="padding:8.5mm 14mm;"><div style="flex:1;padding-bottom:12px;">${isVeryFirst ? `<h2 class="sec-h">${formatRichHtml(t.page3Heading || 'Featured Projects')}</h2>` : ''}<p style="color:#64748b;font-size:${sz(14)};">No projects selected.</p></div>${footer(pNum)}</section>`;
+        }
 
-      const isDense = techStack.length > 12 || (String(challenge).length + String(proj.solution || '').length > 540 && hasText(proj.clientQuote));
-      return `
-      <section class="page">
-        <div style="flex:1;display:flex;flex-direction:column;${isFirst ? 'padding-bottom:14px;' : ''}">
-          ${isFirst ? `<h2 class="sec-h">${formatRichHtml(t.page3Heading || 'Featured Projects')}</h2>` : ''}
-          <div class="case-card" style="${isDense ? 'padding:18px;gap:8px;' : 'padding:22px;gap:14px;'}">
-            ${imgs.length > 0 ? `<div class="img-grid cols-${imgs.length}" style="height:${imgHeight}px;${imgFit === 'contain' ? 'background:#f8fafc;padding:4px;border:1px solid #e2e8f0;border-radius:8px;' : ''}">${imgs.map((src) => `<img src="${escapeHtml(resolveAssetUrl(src))}" style="object-fit:${imgFit};" />`).join('')}</div>` : ''}
+        const isTight = part.fitMode === 'tight';
+        const imgs = (proj.images || []).slice(0, 3);
+        const defaultImgH = isTight ? 145 : 165;
+        const rawImgH = Number(proj.imageHeight);
+        const imgHeight =
+          Number.isFinite(rawImgH) && rawImgH > 0
+            ? Math.max(90, Math.min(250, Math.round(rawImgH)))
+            : defaultImgH;
+        const imgFit = proj.imageFit === 'cover' ? 'cover' : 'contain';
+        const highlights =
+          proj.highlights && proj.highlights.filter(hasText).length > 0
+            ? proj.highlights.filter(hasText)
+            : [categoryName];
+
+        const safeLiveUrl =
+          proj.liveLink && /^https?:\/\//i.test(String(proj.liveLink).trim())
+            ? String(proj.liveLink).trim()
+            : '';
+        const sideLinksHtml =
+          proj.githubLink || proj.youtubeLink
+            ? `<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">${
+                proj.githubLink
+                  ? `<a href="${escapeHtml(proj.githubLink)}" target="_blank" rel="noreferrer" style="background:#f1f5f9;color:#334155;font-size:${sz(11)};font-weight:600;padding:2px 8px;border-radius:4px;text-decoration:none;">GitHub</a>`
+                  : ''
+              }${
+                proj.youtubeLink
+                  ? `<a href="${escapeHtml(proj.youtubeLink)}" target="_blank" rel="noreferrer" style="background:#fef2f2;color:#dc2626;font-size:${sz(11)};font-weight:600;padding:2px 8px;border-radius:4px;text-decoration:none;">Demo</a>`
+                  : ''
+              }</div>`
+            : '';
+
+        const techGridHtml = (() => {
+          if (!part.techPart || part.techPart.items.length === 0) return '';
+          const slice = part.techPart.items;
+          const totalCount = part.techPart.isContinued ? part.techPart.totalTechCount : slice.length;
+          const cols = slice.length < 4 ? slice.length : 4;
+          const gridStyle =
+            totalCount > 12
+              ? 'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;'
+              : `display:grid;grid-template-columns:repeat(${cols},1fr);gap:${totalCount > 8 ? '6px' : '8px'};margin-top:8px;`;
+          const cellStyle =
+            totalCount > 12
+              ? `background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:4px 10px;text-align:center;font-size:${sz(11)};line-height:1.25;`
+              : `background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:${totalCount > 8 ? (isTight ? '4px' : '6px') : (isTight ? '7px' : '11px')} 8px;text-align:center;font-size:${sz(totalCount > 8 ? 11.5 : 12)};line-height:1.25;display:flex;align-items:center;justify-content:center;`;
+          return `<div><h4 class="sub-h">Technologies Used</h4><div style="${gridStyle}">${slice
+            .map(({ tech }) => `<div style="${cellStyle}">${formatRichHtml(tech)}</div>`)
+            .join('')}</div></div>`;
+        })();
+
+        const headerHtml = part.showHeader
+          ? `${imgs.length > 0 ? `<div class="img-grid cols-${imgs.length}" style="height:${imgHeight}px;${imgFit === 'contain' ? 'background:#f8fafc;padding:4px;border:1px solid #e2e8f0;border-radius:8px;' : ''}">${imgs.map((src) => `<img src="${escapeHtml(resolveAssetUrl(src))}" style="object-fit:${imgFit};" />`).join('')}</div>` : ''}
             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
               <h3 style="color:${accent};font-size:${sz(20)};margin:0;">${
                 safeLiveUrl
@@ -136,16 +146,25 @@ const buildFallbackHtml = (portfolio) => {
               }</h3>
               ${sideLinksHtml}
             </div>
-            <div class="tags">${highlights.slice(0, 4).map((h) => `<span class="tag">${formatRichHtml(h)}</span>`).join('')}</div>
-            ${hasText(challenge) ? `<div><h4 class="sub-h">Challenge</h4><p class="body-p">${formatRichHtml(challenge)}</p></div>` : ''}
-            ${hasText(proj.solution) ? `<div><h4 class="sub-h">Solution</h4><p class="body-p">${formatRichHtml(proj.solution)}</p></div>` : ''}
-            ${techGridHtml ? `<div>${techGridHtml}</div>` : ''}
-            ${results.length > 0 ? `<div><h4 class="sub-h">Results</h4><ul class="bullets">${results.slice(0, 6).map((r) => `<li>${formatRichHtml(r)}</li>`).join('')}</ul></div>` : ''}
-            ${hasText(proj.clientQuote) ? `<div class="quote-box" style="margin-top:auto;"><div style="color:#f59e0b;">★★★★★</div><p>${formatRichHtml(proj.clientQuote)}</p></div>` : ''}
+            <div class="tags">${highlights.slice(0, 4).map((h) => `<span class="tag">${formatRichHtml(h)}</span>`).join('')}</div>`
+          : '';
+
+        return `
+      <section class="page" style="padding:8.5mm 14mm;">
+        <div style="flex:1;display:flex;flex-direction:column;padding-bottom:12px;">
+          ${isVeryFirst ? `<h2 class="sec-h">${formatRichHtml(t.page3Heading || 'Featured Projects')}</h2>` : ''}
+          <div class="case-card" style="${isTight ? 'padding:16px;gap:8px;' : part.isDense ? 'padding:18px;gap:9px;' : 'padding:22px;gap:14px;'}">
+            ${headerHtml}
+            ${part.challengePart ? `<div><h4 class="sub-h">Challenge</h4><p class="body-p" style="white-space:pre-line;">${formatRichHtml(part.challengePart.html)}</p></div>` : ''}
+            ${part.solutionPart ? `<div><h4 class="sub-h">Solution</h4><p class="body-p" style="white-space:pre-line;">${formatRichHtml(part.solutionPart.html)}</p></div>` : ''}
+            ${techGridHtml}
+            ${part.resultsPart ? `<div><h4 class="sub-h">Results</h4><ul class="bullets">${part.resultsPart.items.map(({ text }) => `<li>${formatRichHtml(text)}</li>`).join('')}</ul></div>` : ''}
+            ${part.showQuote ? `<div class="quote-box" style="${part.isContinuation ? 'margin-top:8px;' : 'margin-top:auto;'}${isTight ? 'padding:12px 14px;' : ''}"><div style="color:#f59e0b;">★★★★★</div><p>${formatRichHtml(proj.clientQuote)}</p></div>` : ''}
           </div>
         </div>
         ${footer(pNum)}
       </section>`;
+      });
     })
     .join('');
 

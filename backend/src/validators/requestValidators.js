@@ -124,7 +124,7 @@ const buildProjectRules = (isCreate) => {
       .optional({ values: 'falsy' })
       .custom(
         runCustomCheck((val) =>
-          validateTagItems(parseInputList(val), 'Result', { requireWord: true, maxItemLen: 300 })
+          validateTagItems(parseInputList(val), 'Result', { requireWord: true, maxItemLen: null })
         )
       ),
     body('techStack')
