@@ -497,10 +497,10 @@ const templateFields = {
   backCoverStats: {
     type: [statSchema],
     default: [
-      { value: 'Top 3%', label: 'Global Developer Recognition', icon: 'star' },
-      { value: '195', label: 'Verified Five-Star Reviews', icon: '' },
+      { value: 'Top 3%', label: 'Global Developer Recognition', icon: 'crown' },
+      { value: '195', label: 'Verified Five-Star Reviews', icon: 'star' },
       { value: 'Preferred', label: 'Freelancer Badge', icon: 'trophy' },
-      { value: '25+', label: 'Expert Developers', icon: '' },
+      { value: '25+', label: 'Expert Developers', icon: 'users' },
     ],
   },
 };

@@ -9,15 +9,30 @@ import {
   Github,
   Star,
   Trophy,
+  Crown,
+  Users,
 } from 'lucide-react';
 import { resolveAssetUrl } from '../utils/url';
 import { extractBlockSpacingStyle, formatRichHtml, stripRichText } from '../utils/richText';
 import { paginateSingleProject } from '../utils/projectPagination';
 import { RichTextField } from './RichTextEditor';
+import companyLogo from '../assests/company-logo.jpg';
 
 const PDF_FONT_STYLE = {
   fontFamily: "'Tahoma', 'Segoe UI', Verdana, Arial, sans-serif",
 };
+
+function CoverLogoBadge({ companyName = 'Walking Dreamz Technologies' }) {
+  return (
+    <div className="mb-5 w-[90px] h-[90px] rounded-full bg-white p-[3px] shadow-[0_8px_22px_rgba(0,0,0,0.2)] ring-4 ring-white/25 overflow-hidden flex items-center justify-center shrink-0">
+      <img
+        src={companyLogo}
+        alt={stripRichText(companyName) || 'Company Logo'}
+        className="w-full h-full object-cover rounded-full block scale-[1.03]"
+      />
+    </div>
+  );
+}
 
 const getProjectImageUrls = (project) => {
   if (!project) return [];
@@ -89,7 +104,7 @@ function ProjectImageFrame({
   const boxHeight = Number.isFinite(rawHeight) && rawHeight > 0
     ? Math.max(90, Math.min(250, Math.round(rawHeight)))
     : defaultHeight;
-  const fitMode = project?.imageFit === 'contain' ? 'contain' : 'cover';
+  const fitMode = project?.imageFit === 'cover' ? 'cover' : 'contain';
   const projId = String(project?.projectId || project?._id || '');
   const titlePlain = stripRichText(project?.title || 'Project');
 
@@ -446,10 +461,11 @@ export default function PortfolioTemplate({
       {/* ==================== PAGE 1: COVER HERO ==================== */}
       <section
         ref={coverRef}
-        className="a4-page scroll-mt-24 px-14 pt-24 pb-8 text-white"
+        className="a4-page scroll-mt-24 px-14 pt-12 pb-8 text-white"
         style={{ background: blueGradient, justifyContent: 'flex-start' }}
       >
         <div className="flex flex-col items-center text-center">
+          <CoverLogoBadge companyName={templateData.companyName} />
           <EditableRegion
             editMode={editMode}
             label="Cover Title & Tagline"
@@ -470,7 +486,7 @@ export default function PortfolioTemplate({
                 onFocusSection={() => onSelectSection?.('cover')}
               />
             </h1>
-            <p className="text-white/95 mt-6 font-normal" style={sz(20)}>
+            <p className="text-white/95 mt-5 font-normal" style={sz(20)}>
               <InlineText
                 value={templateData.coverSubtitle || templateData.companyTagline}
                 onChange={onUpdateField ? (val) => onUpdateField('coverSubtitle', val) : undefined}
@@ -486,7 +502,7 @@ export default function PortfolioTemplate({
             editMode={editMode}
             label="Cover Stats"
             onEdit={() => onSelectSection?.('cover')}
-            className="mt-16 grid grid-cols-2 gap-6 w-full max-w-[600px]"
+            className="mt-11 grid grid-cols-2 gap-6 w-full max-w-[600px]"
           >
             {(templateData.stats || []).slice(0, 4).map((stat, idx) => (
               <div
@@ -2090,10 +2106,11 @@ export default function PortfolioTemplate({
       {/* ==================== BACK COVER ==================== */}
       <section
         ref={backRef}
-        className="a4-page scroll-mt-24 px-14 pt-24 pb-8 text-white"
+        className="a4-page scroll-mt-24 px-14 pt-12 pb-8 text-white"
         style={{ background: blueGradient, justifyContent: 'flex-start' }}
       >
         <div className="flex flex-col items-center text-center">
+          <CoverLogoBadge companyName={templateData.companyName} />
           <EditableRegion
             editMode={editMode}
             label="Back Cover"
@@ -2114,7 +2131,7 @@ export default function PortfolioTemplate({
                 onFocusSection={() => onSelectSection?.('cover')}
               />
             </h2>
-            <p className="text-white/95 mt-6 font-normal" style={sz(20)}>
+            <p className="text-white/95 mt-5 font-normal" style={sz(20)}>
               <InlineText
                 value={templateData.backCoverTagline || 'Your Trusted Technology Partner Since 2012'}
                 onChange={onUpdateField ? (val) => onUpdateField('backCoverTagline', val) : undefined}
@@ -2126,8 +2143,10 @@ export default function PortfolioTemplate({
             </p>
           </EditableRegion>
 
-          <div className="mt-16 grid grid-cols-2 gap-6 w-full max-w-[600px]">
-            {(templateData.backCoverStats || []).slice(0, 4).map((stat, idx) => (
+          <div className="mt-11 grid grid-cols-2 gap-6 w-full max-w-[600px]">
+            {(templateData.backCoverStats || []).slice(0, 4).map((stat, idx) => {
+              const iconType = stat.icon || ['crown', 'star', 'trophy', 'users'][idx] || '';
+              return (
               <div
                 key={idx}
                 className="rounded-xl px-5 py-8 min-h-[148px] bg-white/15 border border-white/15 text-center flex flex-col items-center justify-center"
@@ -2136,11 +2155,17 @@ export default function PortfolioTemplate({
                   className="font-extrabold leading-none text-white flex items-center justify-center gap-2.5"
                   style={sz(36)}
                 >
-                  {stat.icon === 'star' && (
+                  {iconType === 'crown' && (
+                    <Crown className="w-7 h-7 text-amber-300 fill-amber-300/25 shrink-0" strokeWidth={2.1} />
+                  )}
+                  {iconType === 'star' && (
                     <Star className="w-7 h-7 fill-amber-400 text-amber-400 shrink-0" />
                   )}
-                  {stat.icon === 'trophy' && (
+                  {iconType === 'trophy' && (
                     <Trophy className="w-7 h-7 text-amber-300 fill-amber-300/20 shrink-0" strokeWidth={2.2} />
+                  )}
+                  {iconType === 'users' && (
+                    <Users className="w-7 h-7 text-amber-300 fill-amber-300/20 shrink-0" strokeWidth={2.2} />
                   )}
                   <span>
                     <InlineText
@@ -2165,7 +2190,8 @@ export default function PortfolioTemplate({
                   />
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
