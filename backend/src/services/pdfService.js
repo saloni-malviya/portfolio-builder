@@ -95,7 +95,7 @@ const buildFallbackHtml = (portfolio) => {
           Number.isFinite(rawImgH) && rawImgH > 0
             ? Math.max(90, Math.min(250, Math.round(rawImgH)))
             : defaultImgH;
-        const imgFit = proj.imageFit === 'cover' ? 'cover' : 'contain';
+        const imgFit = proj.imageFit === 'contain' ? 'contain' : 'cover';
         const highlights =
           proj.highlights && proj.highlights.filter(hasText).length > 0
             ? proj.highlights.filter(hasText)
@@ -146,7 +146,7 @@ const buildFallbackHtml = (portfolio) => {
               }</h3>
               ${sideLinksHtml}
             </div>
-            <div class="tags">${highlights.slice(0, 4).map((h) => `<span class="tag">${formatRichHtml(h)}</span>`).join('')}</div>`
+            <div class="tags">${highlights.map((h) => `<span class="tag">${formatRichHtml(h)}</span>`).join('')}</div>`
           : '';
 
         return `
@@ -158,7 +158,7 @@ const buildFallbackHtml = (portfolio) => {
             ${part.challengePart ? `<div><h4 class="sub-h">Challenge</h4><p class="body-p" style="white-space:pre-line;">${formatRichHtml(part.challengePart.html)}</p></div>` : ''}
             ${part.solutionPart ? `<div><h4 class="sub-h">Solution</h4><p class="body-p" style="white-space:pre-line;">${formatRichHtml(part.solutionPart.html)}</p></div>` : ''}
             ${techGridHtml}
-            ${part.resultsPart ? `<div><h4 class="sub-h">Results</h4><ul class="bullets">${part.resultsPart.items.map(({ text }) => `<li>${formatRichHtml(text)}</li>`).join('')}</ul></div>` : ''}
+            ${part.resultsPart ? `<div>${!part.resultsPart.isContinued ? '<h4 class="sub-h">Results</h4>' : ''}<ul class="bullets">${part.resultsPart.items.map(({ text }) => `<li>${formatRichHtml(text)}</li>`).join('')}</ul></div>` : ''}
             ${part.showQuote ? `<div class="quote-box" style="${part.isContinuation ? 'margin-top:8px;' : 'margin-top:auto;'}${isTight ? 'padding:12px 14px;' : ''}"><div style="color:#f59e0b;">★★★★★</div><p>${formatRichHtml(proj.clientQuote)}</p></div>` : ''}
           </div>
         </div>

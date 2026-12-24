@@ -26,7 +26,7 @@ const getInlineFontScale = (html = '', basePx = 15) => {
   return Math.max(1, maxPx / basePx);
 };
 
-const estimateTextHeight = (html = '', { basePx = 15, charsPerLine = 93, lineHeight = 22.2, scale = 1 } = {}) => {
+const estimateTextHeight = (html = '', { basePx = 15, charsPerLine = 95, lineHeight = 22.2, scale = 1 } = {}) => {
   const fontMult = getInlineFontScale(html, basePx);
   const effChars = Math.max(24, Math.floor(charsPerLine / (scale * fontMult)));
   const effLineH = lineHeight * scale * fontMult;
@@ -34,13 +34,13 @@ const estimateTextHeight = (html = '', { basePx = 15, charsPerLine = 93, lineHei
   let visualLines = 0;
   lines.forEach((ln) => {
     const trimmed = ln.trim();
-    visualLines += trimmed.length === 0 ? 0.75 : Math.ceil(trimmed.length / effChars);
+    visualLines += trimmed.length === 0 ? 1 : Math.ceil(trimmed.length / effChars);
   });
   return Math.max(1, visualLines) * effLineH;
 };
 
 const estimateBadgeRows = (highlights = [], scale = 1) => {
-  const items = highlights.slice(0, 4).filter(hasText);
+  const items = highlights.filter(hasText);
   if (items.length === 0) return 0;
   const rowWidth = 640;
   let rows = 1;
@@ -86,9 +86,11 @@ const estimateTechBlockHeight = (techItems = [], scale = 1, includeHeading = tru
   for (let r = 0; r < rows; r += 1) {
     const slice = techItems.slice(r * 4, r * 4 + 4);
     const maxLen = slice.reduce((m, it) => Math.max(m, stripRichText(it.tech || it).length), 0);
-    const lines = maxLen > 20 ? 2 : 1;
+    const wrapAt = count > 8 ? 23 : 21;
+    const lines = maxLen > wrapAt ? 2 : 1;
     const pad = count > 8 ? (tight ? 10 : 14) : (tight ? 17 : 25);
-    rowsH += (pad + lines * 16) * scale;
+    const lineH = count > 8 ? 14.5 : 16;
+    rowsH += (pad + lines * lineH) * scale;
   }
   return headingH + rowsH + Math.max(0, rows - 1) * gap;
 };
@@ -247,9 +249,10 @@ export const paginateSingleProject = (
     : [];
 
   const rawImgH = Number(project.imageHeight);
+  const customImgProvided = Number.isFinite(rawImgH) && rawImgH > 0;
   const imgHeight =
     imgUrls.length > 0
-      ? (Number.isFinite(rawImgH) && rawImgH > 0 ? Math.max(90, Math.min(250, Math.round(rawImgH))) : 165)
+      ? (customImgProvided ? Math.max(90, Math.min(250, Math.round(rawImgH))) : 165)
       : 0;
   const imgBlockH = imgHeight;
 
@@ -260,7 +263,7 @@ export const paginateSingleProject = (
 
   const highlights =
     project.highlights && project.highlights.length > 0 ? project.highlights : [categoryName];
-  const filteredHighlights = highlights.slice(0, 4).filter(hasText);
+  const filteredHighlights = highlights.filter(hasText);
 
   const techItems = (project.techStack || [])
     .map((tech, tIdx) => ({ tech, tIdx }))
@@ -305,7 +308,6 @@ export const paginateSingleProject = (
     const isDense = mode === 'dense';
     const pad = isTight ? 34 : isDense ? 42 : 50;
     const gap = isTight ? 8 : isDense ? 10 : 16;
-    const customImgProvided = Number.isFinite(rawImgH) && rawImgH > 0;
     const effImgH = imgUrls.length > 0 && !customImgProvided && isTight ? 145 : imgBlockH;
     const effTechH = isTight ? estimateTechBlockHeight(techItems, scale, true, true) : techBlockH;
     const effResH =
@@ -354,7 +356,9 @@ export const paginateSingleProject = (
   const isDense = naturalDenseFlag;
   const pad = isDense ? 42 : 50;
   const gap = isDense ? 10 : 16;
-  const safety = 20;
+  const safety = 14;
+  const multiCardMax = isFirstProjectSection ? 945 : 1015;
+  const multiNextCardMax = 1015;
   const contHeaderH = 0;
 
   const pages = [];
@@ -369,7 +373,7 @@ export const paginateSingleProject = (
     showQuote: false,
     _usedInner: 0,
     _blockCount: 0,
-    _maxInner: (isContinuation ? nextPageCardMax : firstPageCardMax) - pad - safety,
+    _maxInner: (isContinuation ? multiNextCardMax : multiCardMax) - pad - safety,
   });
 
   let cur = createPage(false);
@@ -466,18 +470,23 @@ export const paginateSingleProject = (
 
   // 4. Results (supports splitting bullet-by-bullet cleanly across pages)
   if (resultItems.length > 0) {
-    if (resultsBlockH <= remainingH()) {
+    const resGap = isDense ? 4 : 6;
+    const multiResultsTotalH =
+      28 * scale +
+      resultsBulletHList.reduce((sum, h) => sum + h, 0) +
+      Math.max(0, resultItems.length - 1) * resGap;
+    if (multiResultsTotalH <= remainingH()) {
       cur.resultsPart = { items: resultItems, isContinued: false };
-      consumeH(resultsBlockH);
+      consumeH(multiResultsTotalH);
     } else {
       let idx = 0;
       let started = false;
       while (idx < resultItems.length) {
         let rem = remainingH();
-        const headingH = 28 * scale;
+        const headingH = started ? 0 : 28 * scale;
         const firstBulletH = resultsBulletHList[idx];
 
-        if (rem < headingH + firstBulletH + 8) {
+        if (rem < headingH + firstBulletH + 4) {
           pushNewPage();
           rem = remainingH();
         }
@@ -485,7 +494,7 @@ export const paginateSingleProject = (
         let sliceEnd = idx;
         let usedBulletsH = headingH;
         while (sliceEnd < resultItems.length) {
-          const bH = resultsBulletHList[sliceEnd] + (sliceEnd > idx ? 5 : 0);
+          const bH = resultsBulletHList[sliceEnd] + (sliceEnd > idx ? resGap : 0);
           if (sliceEnd > idx && usedBulletsH + bH > rem) break;
           usedBulletsH += bH;
           sliceEnd += 1;

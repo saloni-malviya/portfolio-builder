@@ -89,7 +89,7 @@ function ProjectImageFrame({
   const boxHeight = Number.isFinite(rawHeight) && rawHeight > 0
     ? Math.max(90, Math.min(250, Math.round(rawHeight)))
     : defaultHeight;
-  const fitMode = project?.imageFit === 'cover' ? 'cover' : 'contain';
+  const fitMode = project?.imageFit === 'contain' ? 'contain' : 'cover';
   const projId = String(project?.projectId || project?._id || '');
   const titlePlain = stripRichText(project?.title || 'Project');
 
@@ -1149,7 +1149,7 @@ export default function PortfolioTemplate({
 
                           {highlights.filter(hasText).length > 0 && (
                             <div className="flex flex-wrap gap-2">
-                              {highlights.slice(0, 4).map((tag, tagIdx) => {
+                              {highlights.map((tag, tagIdx) => {
                                 if (!hasText(tag)) return null;
                                 return (
                                   <span
@@ -1292,9 +1292,11 @@ export default function PortfolioTemplate({
 
                       {part.resultsPart && part.resultsPart.items.length > 0 && (
                         <div>
-                          <h4 className="font-bold text-slate-900 mb-1.5" style={sz(16)}>
-                            Results
-                          </h4>
+                          {!part.resultsPart.isContinued && (
+                            <h4 className="font-bold text-slate-900 mb-1.5" style={sz(16)}>
+                              Results
+                            </h4>
+                          )}
                           <ul className={isTightCard ? 'space-y-0.5' : isDenseCard ? 'space-y-1' : 'space-y-1.5'}>
                             {part.resultsPart.items.map(({ text: resLine, rIdx }) => (
                               <li key={rIdx} className="flex items-start gap-2.5 text-slate-700 leading-snug" style={sz(15)}>

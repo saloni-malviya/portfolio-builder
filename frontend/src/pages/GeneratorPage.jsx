@@ -280,7 +280,7 @@ export default function GeneratorPage() {
         description: proj.description || '',
         techStack: proj.techStack || [],
         imageHeight: proj.imageHeight ?? null,
-        imageFit: proj.imageFit === 'cover' ? 'cover' : 'contain',
+        imageFit: proj.imageFit === 'contain' ? 'contain' : 'cover',
       })),
       templateData,
     };
