@@ -1,10 +1,16 @@
 const fs = require('fs');
+const path = require('path');
 const puppeteer = require('puppeteer-core');
 const env = require('../config/env');
 const portfolioService = require('./portfolioService');
 const AppError = require('../utils/AppError');
 const { escapeHtml, formatRichHtml, stripRichText } = require('../utils/richText');
 const { paginateSingleProject } = require('../utils/projectPagination');
+
+const COMPANY_LOGO_FILE = path.resolve(__dirname, '../../uploads/seed/company-logo.jpg');
+const COMPANY_LOGO_DATA_URI = fs.existsSync(COMPANY_LOGO_FILE)
+  ? `data:image/jpeg;base64,${fs.readFileSync(COMPANY_LOGO_FILE).toString('base64')}`
+  : null;
 
 const BROWSER_PATHS = [
   env.chromeExecutablePath,
@@ -59,6 +65,10 @@ const buildFallbackHtml = (portfolio) => {
   const fontScale = Number(t.fontScale) || 100;
   const sz = (px) => `${((px * fontScale) / 100).toFixed(2)}px`;
   const footerLabel = t.portfolioFooterLabel || 'Web Development Portfolio';
+  const logoSrc = COMPANY_LOGO_DATA_URI || resolveAssetUrl('/uploads/seed/company-logo.jpg');
+  const coverLogoHtml = logoSrc
+    ? `<div class="cover-logo"><img src="${escapeHtml(logoSrc)}" alt="${escapeHtml(stripRichText(t.companyName || 'Company Logo'))}" /></div>`
+    : '';
   const categoryName = portfolio.categoryNameSnapshot || 'Web Development';
   const projects = (portfolio.selectedProjects || []).length > 0 ? portfolio.selectedProjects : [null];
   const testimonialPages = paginateTestimonials(t.testimonials || []);
@@ -95,7 +105,7 @@ const buildFallbackHtml = (portfolio) => {
           Number.isFinite(rawImgH) && rawImgH > 0
             ? Math.max(90, Math.min(250, Math.round(rawImgH)))
             : defaultImgH;
-        const imgFit = proj.imageFit === 'contain' ? 'contain' : 'cover';
+        const imgFit = proj.imageFit === 'cover' ? 'cover' : 'contain';
         const highlights =
           proj.highlights && proj.highlights.filter(hasText).length > 0
             ? proj.highlights.filter(hasText)
@@ -204,8 +214,10 @@ const buildFallbackHtml = (portfolio) => {
     body { font-family: 'Tahoma', 'Segoe UI', Verdana, Arial, sans-serif; color: #0f172a; background: #fff; font-size: ${sz(13.5)}; }
     .page { width: 210mm; height: 297mm; padding: 12mm 14mm; page-break-after: always; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
     .page:last-child { page-break-after: auto; }
-    .cover { background: linear-gradient(150deg, ${accent}, #1845A6); color: #fff; text-align: center; justify-content: space-between; padding: 23mm 15mm 14mm; }
-    .cover-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; width: 580px; margin: 54px auto 0; }
+    .cover { background: linear-gradient(150deg, ${accent}, #1845A6); color: #fff; text-align: center; justify-content: space-between; padding: 12.7mm 15mm 9mm; }
+    .cover-logo { width: 90px; height: 90px; border-radius: 9999px; background: #fff; padding: 3px; box-shadow: 0 8px 22px rgba(0,0,0,0.2); border: 3px solid rgba(255,255,255,0.28); margin: 0 auto 20px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .cover-logo img { width: 100%; height: 100%; object-fit: cover; border-radius: 9999px; display: block; transform: scale(1.03); }
+    .cover-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; width: 580px; margin: 44px auto 0; }
     .glass { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; padding: 34px 18px; }
     .sec-h { font-size: ${sz(30)}; font-weight: 800; color: ${accent}; border-bottom: 3px solid ${accent}; padding-bottom: 8px; margin-bottom: 18px; }
     .callout { background: #f8fafc; border-left: 4px solid ${accent}; padding: 18px 20px; border-radius: 0 8px 8px 0; font-size: ${sz(16)}; line-height: 1.6; }
@@ -258,6 +270,7 @@ const buildFallbackHtml = (portfolio) => {
 <body>
   <section class="page cover" style="justify-content:flex-start;">
     <div>
+      ${coverLogoHtml}
       <h1 style="font-size:${sz(44)};font-weight:800;text-transform:uppercase;line-height:1.35;">${formatRichHtml(t.coverTitle || t.companyName)}</h1>
       <p style="margin-top:20px;font-size:${sz(20)};">${formatRichHtml(t.coverSubtitle || t.companyTagline)}</p>
       <div class="cover-grid">
@@ -373,10 +386,24 @@ const buildFallbackHtml = (portfolio) => {
 
   <section class="page cover" style="justify-content:flex-start;">
     <div>
+      ${coverLogoHtml}
       <h2 style="font-size:${sz(44)};font-weight:800;text-transform:uppercase;line-height:1.35;">${formatRichHtml(t.coverTitle || t.companyName)}</h2>
       <p style="margin-top:20px;font-size:${sz(20)};">${formatRichHtml(t.backCoverTagline || '')}</p>
       <div class="cover-grid">
-        ${(t.backCoverStats || []).slice(0, 4).map((s) => `<div class="glass" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 18px;"><div style="font-size:${sz(36)};font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px;">${s.icon === 'star' ? '<span style="color:#fbbf24;">★</span>' : s.icon === 'trophy' ? '<span style="color:#fcd34d;">🏆</span>' : ''}<span>${formatRichHtml(s.value)}</span></div><div style="font-size:${sz(14)};margin-top:10px;">${formatRichHtml(s.label)}</div></div>`).join('')}
+        ${(t.backCoverStats || []).slice(0, 4).map((s, idx) => {
+          const iconType = s.icon || ['crown', 'star', 'trophy', 'users'][idx] || '';
+          const iconHtml =
+            iconType === 'crown'
+              ? '<svg width="28" height="28" viewBox="0 0 24 24" fill="rgba(252,211,77,0.25)" stroke="#fcd34d" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/></svg>'
+              : iconType === 'star'
+                ? '<span style="color:#fbbf24;">★</span>'
+                : iconType === 'trophy'
+                  ? '<span style="color:#fcd34d;">🏆</span>'
+                  : iconType === 'users'
+                    ? '<svg width="28" height="28" viewBox="0 0 24 24" fill="rgba(252,211,77,0.2)" stroke="#fcd34d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
+                    : '';
+          return `<div class="glass" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px 18px;"><div style="font-size:${sz(36)};font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px;">${iconHtml}<span>${formatRichHtml(s.value)}</span></div><div style="font-size:${sz(14)};margin-top:10px;">${formatRichHtml(s.label)}</div></div>`;
+        }).join('')}
       </div>
     </div>
     <div style="flex:1;display:flex;align-items:center;justify-content:center;">
