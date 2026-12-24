@@ -27,7 +27,7 @@ const makeProjectSnapshot = (project) => ({
   techStack: project.techStack || [],
   images: (project.images || []).map((img) => img.url || img),
   imageHeight: project.imageHeight ?? null,
-  imageFit: project.imageFit === 'cover' ? 'cover' : 'contain',
+  imageFit: project.imageFit === 'contain' ? 'contain' : 'cover',
   youtubeLink: project.youtubeLink || '',
   liveLink: project.liveLink || '',
   githubLink: project.githubLink || '',
@@ -109,7 +109,7 @@ const getOrderedSnapshots = async (categoryId, selectedProjectIds, projectOverri
           override.imageHeight !== undefined && override.imageHeight !== null
             ? Math.max(80, Math.min(260, Number(override.imageHeight)))
             : snapshot.imageHeight,
-        imageFit: override.imageFit === 'cover' ? 'cover' : 'contain',
+        imageFit: override.imageFit === 'contain' ? 'contain' : 'cover',
       };
     });
 };

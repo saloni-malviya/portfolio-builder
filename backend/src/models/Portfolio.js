@@ -18,7 +18,7 @@ const projectSnapshotSchema = new mongoose.Schema(
     techStack: { type: [String], default: [] },
     images: { type: [String], default: [] },
     imageHeight: { type: Number, default: null, min: 80, max: 260 },
-    imageFit: { type: String, enum: ['contain', 'cover'], default: 'contain' },
+    imageFit: { type: String, enum: ['contain', 'cover'], default: 'cover' },
     youtubeLink: { type: String, default: '', trim: true },
     liveLink: { type: String, default: '', trim: true },
     githubLink: { type: String, default: '', trim: true },
